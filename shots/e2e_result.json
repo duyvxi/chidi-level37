@@ -1,0 +1,167 @@
+[
+  {
+    "name": "desktop: 页面加载 & __game 就绪",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "desktop: 初始 state=menu",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "desktop: 点击进入泳池 → playing",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "desktop: W 默认步行 3.5",
+    "pass": true,
+    "extra": "dx=3.45/sim1s"
+  },
+  {
+    "name": "desktop: C 静步 2.2（更慢）",
+    "pass": true,
+    "extra": "dx=2.20/sim1s"
+  },
+  {
+    "name": "desktop: Shift 疾跑 7.5 更快且耗体力",
+    "pass": true,
+    "extra": "dx=5.97/sim0.8s st=90.2"
+  },
+  {
+    "name": "desktop: Space 跳跃（跳高 1.2m）",
+    "pass": true,
+    "extra": "maxY=1.20"
+  },
+  {
+    "name": "desktop: G 投掷诱饵 ×−1",
+    "pass": true,
+    "extra": "2 → 1"
+  },
+  {
+    "name": "desktop: P 暂停",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "desktop: 暂停层显示",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "desktop: 暂停期间计时冻结",
+    "pass": true,
+    "extra": "Δt=0.000"
+  },
+  {
+    "name": "desktop: 点击继续 → playing",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "desktop: 3/3 按住 E 2.5s 开门",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "desktop: 穿门 → 逃出结算",
+    "pass": true,
+    "extra": "逃出 Level 37"
+  },
+  {
+    "name": "desktop: 再来一局重置",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "desktop: 被扑抓进入抓取演出",
+    "pass": true,
+    "extra": "{\"mode\":\"caught\",\"keys\":3}"
+  },
+  {
+    "name": "desktop: 回起点检查点（CP0）",
+    "pass": true,
+    "extra": "pos=3.0,14.0"
+  },
+  {
+    "name": "desktop: 被抓后钥匙保留 / 诱饵补满 / 体力回满 / 计时继续",
+    "pass": true,
+    "extra": "{\"x\":3,\"z\":14,\"keys\":3,\"decoys\":2,\"st\":100,\"timeLeft\":597.716600000002,\"cp\":0,\"tlBefore\":600}"
+  },
+  {
+    "name": "desktop: 到点 timeout → 判负结算",
+    "pass": true,
+    "extra": "被留在了池底"
+  },
+  {
+    "name": "desktop: 返回标题",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "desktop: 无页面错误",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "mobile: body class 含 touch/force-mobile",
+    "pass": true,
+    "extra": "touch force-mobile"
+  },
+  {
+    "name": "mobile: 触屏点击开始 → playing",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "mobile: 摇杆盘内轻推 = 静步 2.2（不耗体力）",
+    "pass": true,
+    "extra": "dx=2.20/sim1s"
+  },
+  {
+    "name": "mobile: 摇杆盘沿 = 步行 3.5（不耗体力）",
+    "pass": true,
+    "extra": "dx=3.85/sim1s"
+  },
+  {
+    "name": "mobile: 摇杆拖出 1.4× = 疾跑 7.5（耗体力）",
+    "pass": true,
+    "extra": "dx=5.37/sim0.7s st=88.4"
+  },
+  {
+    "name": "mobile: 右半屏滑动转向",
+    "pass": true,
+    "extra": "Δyaw=0.63"
+  },
+  {
+    "name": "mobile: 跳跃按钮触发跳跃（跳高 1.2m）",
+    "pass": true,
+    "extra": "maxY=1.20"
+  },
+  {
+    "name": "mobile: 近闸门大按钮切换为按住开门",
+    "pass": true,
+    "extra": "按住开门"
+  },
+  {
+    "name": "mobile: 触摸按住开门到 2.5s 开闸",
+    "pass": true,
+    "extra": "label=开门中"
+  },
+  {
+    "name": "mobile: 暂停按钮",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "mobile: 继续按钮",
+    "pass": true,
+    "extra": ""
+  },
+  {
+    "name": "mobile: 无页面错误",
+    "pass": true,
+    "extra": ""
+  }
+]

@@ -1,0 +1,12 @@
+# 依赖与构建产物（由 GitHub Actions 构建并部署到 Pages）
+node_modules/
+dist/
+
+# 本地记忆 / 临时文件 / 旧构建备份
+.workbuddy/
+olddist/
+*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#081210" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1f1c'/%3E%3Ccircle cx='32' cy='34' r='14' fill='none' stroke='%237fe0cf' stroke-width='5'/%3E%3Cpath d='M18 38c6-6 10 2 16-2s10 2 14-2' fill='none' stroke='%23ffd79a' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <title>池底 · THE DEEP END — Level 37</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game"></canvas>
+      <div id="vignette"></div>
+      <div id="caughtFade"></div>
+      <div id="lookZone"></div>
+
+      <div id="hud" class="hidden">
+        <div id="topBar">
+          <button id="pauseBtn" class="icon-btn" aria-label="暂停">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <rect x="6" y="4" width="4" height="16" rx="1.2" fill="currentColor" />
+              <rect x="14" y="4" width="4" height="16" rx="1.2" fill="currentColor" />
+            </svg>
+          </button>
+          <button id="btnLight" class="icon-btn on" aria-label="手电筒" aria-pressed="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M9 3h6l1 4H8l1-4z" fill="currentColor" />
+              <path d="M8 7h8l-1.2 3.2V20h-5.6v-9.8L8 7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <div id="vital" class="glass">
+            <div id="staminaWrap" title="体力"><div id="staminaFill"></div></div>
+            <div id="keyRow">
+              <div id="keySlots">
+                <span class="key-slot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4" /><path d="M11 12h10M17 12v4M21 12v3" /></svg></span>
+                <span class="key-slot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4" /><path d="M11 12h10M17 12v4M21 12v3" /></svg></span>
+                <span class="key-slot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4" /><path d="M11 12h10M17 12v4M21 12v3" /></svg></span>
+              </div>
+              <span id="keyCountText">0/3</span>
+            </div>
+          </div>
+          <div id="timerBox" class="glass">
+            <span class="timer-label">TIME</span>
+            <span id="timer">10:00</span>
+          </div>
+        </div>
+
+        <div id="sonarArrow" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="46" height="46">
+            <path d="M24 4 L38 32 L24 25 L10 32 Z" fill="rgba(214,255,245,0.92)" stroke="rgba(8,24,22,0.55)" stroke-width="2" />
+          </svg>
+        </div>
+        <div id="dragText">拖 水 声</div>
+
+        <div id="toasts"></div>
+        <div id="hint"></div>
+
+        <div id="actionBtns">
+          <button id="btnDecoy" class="round small" aria-label="投掷诱饵">
+            <span class="decoy-label">诱饵</span>
+            <span class="decoy-num">×<b id="decoyCount">2</b></span>
+          </button>
+          <button id="btnJump" class="round big" aria-label="跳跃">
+            <span class="big-label">跳</span>
+            <span class="big-sub">JUMP</span>
+          </button>
+          <button id="btnGate" class="round big gate hidden" aria-label="按住开门">
+            <span id="btnGateLabel">按住开门</span>
+            <span id="btnGateSub">2.5 秒</span>
+          </button>
+        </div>
+
+        <div id="kbdHints">WASD 步行 3.5m/s · Shift 疾跑 · C 静步 · Space 跳 · G 诱饵 · E 按住开门 · F 手电 · Esc 暂停</div>
+      </div>
+
+      <div id="joystickZone"></div>
+      <div id="joyBase"><div id="joyKnob"></div></div>
+
+      <!-- 开始 -->
+      <div id="startOverlay" class="overlay">
+        <div class="panel start-panel">
+          <div class="eyebrow">LEVEL 37 · v0.1 · v1.4 统一水域（680m）· 荷叶平台 / 手电筒 / 5m 视野</div>
+          <h1 class="title">池底 <span class="en">THE DEEP END</span></h1>
+          <p class="lead">
+            Level 37 的瓷砖与齐腰深的水空无一人，只有吊灯嗡鸣和远处的水声。找齐 3 把钥匙，按住 2.5 秒打开排水闸——池底的东西会听见你的每一步水声。
+          </p>
+          <div class="brief-grid">
+            <div class="brief">
+              <h3>目标</h3>
+              <p>跑酷途中找齐 3 把钥匙（团队进度）→ 泵房尽头闸门房按住 2.5 秒开闸 → 穿门逃出。10:00 到点未逃出判负；被扑抓回最近检查点（钥匙保留、诱饵补满、计时不重置）。</p>
+            </div>
+            <div class="brief">
+              <h3>触屏操作</h3>
+              <p>左半屏按住拖动＝浮动摇杆：盘内静步 2.2（无声）/ 盘沿步行 3.5 / 拖出轮盘 1.4 倍疾跑 7.5；右半屏拖动＝视角；右下「跳」/ 靠近闸门变「按住开门」；「诱饵」最远 11m 抛出；左上圆形按钮切换手电筒。</p>
+            </div>
+            <div class="brief">
+              <h3>键鼠操作</h3>
+              <p>WASD 步行 3.5 · Shift 疾跑 7.5 · 按住 C 静步 2.2 · Space 跳 · G 投诱饵 · E 按住开门 · F 手电筒 · 鼠标视角（点击画面锁定）· Esc / P 暂停。建议佩戴耳机。</p>
+            </div>
+            <div class="brief">
+              <h3>声音铁律</h3>
+              <p>静步完全无声；水中移动水纹 11m、落水 14m；干地步行脚步 9m、疾跑脚步 13m 弱提示。掉进水里会沉到齐腹深（0.9m）的池底，要再跳一下才能上岸；水是扩音器，也是池底的东西的主场。</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label for="sens">视角灵敏度</label>
+            <input id="sens" type="range" min="0.4" max="2" step="0.1" value="1" />
+            <span id="sensVal">1.0</span>
+            <button id="muteBtn" class="chip-btn" type="button">音效：开</button>
+          </div>
+          <div class="cta-row">
+            <button id="startBtn" class="cta" type="button">进入泳池</button>
+            <span class="small" style="margin: 0">朋友向非商业 Demo · 无账号 · 建议横屏</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 暂停 -->
+      <div id="pauseOverlay" class="overlay hidden">
+        <div class="panel narrow">
+          <div class="eyebrow">PAUSED</div>
+          <h2 class="res-h">暂停</h2>
+          <p class="lead">计时已停。回到泳池会继续这一局。</p>
+          <div class="cta-row">
+            <button id="pauseResume" class="cta" type="button">继续</button>
+            <button id="pauseRestart" class="ghost" type="button">重开本局（换随机种子）</button>
+          </div>
+          <p class="small">键鼠：WASD 步行 · Shift 疾跑 · C 静步 · Space 跳 · G 诱饵 · E 开门 · 鼠标视角<br />触屏：左摇杆（盘内静步 / 盘沿步行 / 拖出 1.4× 疾跑）· 右半屏滑动视角 · 右下大按钮跳 / 按住开门 · 诱饵按钮</p>
+        </div>
+      </div>
+
+      <!-- 结算 -->
+      <div id="resultOverlay" class="overlay hidden">
+        <div class="panel narrow">
+          <div class="eyebrow">ROUND RESULT · LEVEL 37</div>
+          <h2 id="resTitle" class="res-h win">逃出 Level 37</h2>
+          <p id="resSub" class="lead"></p>
+          <div id="resStats"></div>
+          <div class="cta-row" style="margin-top: 18px">
+            <button id="resAgain" class="cta" type="button">再来一局</button>
+            <button id="resHome" class="ghost" type="button">返回标题</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="rotateNotice">请将手机横屏 · 获得完整视野与操作区</div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

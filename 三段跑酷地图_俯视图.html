@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>《池底》三段跑酷地图 · 俯视图 v1</title>
+<style>
+  :root{
+    --bg:#0a100f; --card:#101917; --card2:#0c1412; --line:#22322f;
+    --text:#e3eee9; --muted:#8ea39c; --dim:#6c8079;
+    --teal:#7fe0cf; --blue:#35b8ff; --gold:#f5c869; --coral:#ff875f;
+    --green:#9be564; --yellow:#f6c744; --red:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 480px at 15% -10%, #12312d 0%, transparent 60%),
+      radial-gradient(900px 420px at 95% 0%, #102a33 0%, transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,sans-serif;
+    line-height:1.55;
+    padding:26px 16px 48px;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  .eyebrow{font-size:12px;letter-spacing:.22em;color:var(--teal);font-weight:700;text-transform:uppercase}
+  h1{font-size:30px;line-height:1.2;margin:8px 0 8px;letter-spacing:.02em}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 14px;max-width:860px}
+  .flowbar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 18px}
+  .flowchip{
+    display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;
+    background:#0f1a18;border:1px solid var(--line);font-size:13px;color:#cfe0da;
+  }
+  .flowchip b{color:var(--teal);font-weight:800;letter-spacing:.08em}
+  .flowchip i{font-style:normal;color:var(--muted);font-size:12px}
+
+  .legend{
+    background:linear-gradient(180deg,#0f1917,#0c1412);
+    border:1px solid var(--line);border-radius:16px;
+    padding:14px 16px 12px;margin-bottom:22px;
+  }
+  .legend h3{margin:0 0 10px;font-size:13px;letter-spacing:.12em;color:var(--muted);font-weight:700}
+  .legend-grid{display:flex;flex-wrap:wrap;gap:8px 16px}
+  .lg{display:flex;align-items:center;gap:7px;font-size:12.5px;color:#cbdcd6;white-space:nowrap}
+  .sw{width:20px;height:14px;border-radius:4px;flex:0 0 auto;border:1px solid rgba(255,255,255,.14)}
+  .sw.dry{background-color:#25322e;background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:5px 5px}
+  .sw.shallow{background:#1d5b66}
+  .sw.deep{background:#0f3944}
+  .sw.wet{background:repeating-linear-gradient(135deg,#2f6d67 0 4px,#5aa79e 4px 6px)}
+  .sw.slab{background:#35b8ff}
+  .sw.crack{background:#ff875f}
+  .sw.bounce{background:#9be564}
+  .sw.pad{background:#f6c744}
+  .sw.high{background:#3d4235}
+  .sw.key{background:radial-gradient(circle at 50% 50%,#f5c869 0 46%,transparent 50%)}
+  .sw.cp{background:radial-gradient(circle at 30% 30%,#ffffff 0 40%,#7b8f88 42% 100%)}
+  .sw.culvert{background:transparent;border:1.5px dashed #ff6b6b}
+  .sw.gate{background:linear-gradient(90deg,#c9d4cf 0 32%,#ffd166 32% 68%,#c9d4cf 68% 100%)}
+
+  .card{
+    background:linear-gradient(180deg,var(--card),var(--card2));
+    border:1px solid var(--line);border-radius:18px;
+    padding:18px 18px 16px;margin-bottom:22px;
+    box-shadow:0 18px 40px rgba(0,0,0,.35);
+  }
+  .card-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:8px}
+  .num{
+    flex:0 0 auto;width:44px;height:44px;border-radius:12px;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:900;font-size:20px;color:#06201b;
+    background:linear-gradient(160deg,#9ff0e0,#4fbfae);
+  }
+  .card h2{margin:1px 0 4px;font-size:19px;letter-spacing:.02em}
+  .meta{margin:0;color:var(--muted);font-size:12.5px}
+  .stat{
+    margin-left:auto;flex:0 0 auto;font-size:12px;color:var(--teal);
+    border:1px solid rgba(127,224,207,.35);border-radius:999px;padding:5px 11px;
+    background:rgba(127,224,207,.06);white-space:nowrap;
+  }
+  .svg-wrap{overflow-x:auto;padding:4px 0 2px;-webkit-overflow-scrolling:touch}
+  .svg-wrap svg{display:block;width:100%;min-width:1040px;height:auto}
+  .svg-wrap.narrow svg{min-width:660px;max-width:840px;margin:0 auto}
+  .scroll-hint{display:none;font-size:12px;color:var(--dim);margin:2px 0 0}
+  @media (max-width:900px){ .scroll-hint{display:block} .stat{display:none} h1{font-size:25px} }
+
+  .notes{margin:10px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 20px}
+  @media (max-width:760px){ .notes{grid-template-columns:1fr} }
+  .notes li{font-size:13px;color:#c4d5cf;padding-left:14px;position:relative}
+  .notes li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;border-radius:2px;background:var(--teal);opacity:.75}
+  .notes b{color:#eaf4f0}
+  .notes .g{color:var(--gold)}
+  .notes .r{color:#ff9d9d}
+  .notes .b{color:#9fdcff}
+
+  .foot{margin-top:26px;color:var(--dim);font-size:12px;border-top:1px dashed var(--line);padding-top:14px}
+  .foot b{color:var(--muted)}
+
+  /* SVG text */
+  svg text{font-family:inherit}
+  .rt{font-size:1.36px;font-weight:800;fill:#eef7f3;letter-spacing:.01em}
+  .rd{font-size:1.02px;font-weight:500;fill:#90a69f}
+  .lbl{font-size:1.02px;font-weight:600;fill:#d5e5df}
+  .sm{font-size:0.92px;font-weight:500;fill:#b7ccc5}
+  .xs{font-size:0.84px;font-weight:500;fill:#a9bfb8}
+  .gold{fill:#f4d68d}
+  .cyan{fill:#9fe3ff}
+  .aqua{fill:#a9efe3}
+  .coral{fill:#ffd0bd}
+  .redl{fill:#ffa3a3}
+  .greenl{fill:#c8f5bb}
+  .kt{font-size:0.98px;font-weight:800;fill:#221b06}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">LEVEL 37 · TOP-DOWN DESIGN · v1 · 2026-12-22</div>
+  <h1>《池底》三段跑酷地图 · 俯视图</h1>
+  <p class="sub">灰盒布局示意（单位：米）。主线自左向右：更衣 → 浅水大厅 → 断桥池 → 检票闸口 → 深水泳道 → 移动石板池 → 螺旋滑梯塔 → 跳台高台 → 浮垫链池 → 泵房走廊 → 泵心大厅 → 闸门房。出生点、检查点、钥匙候选、怪物水路与三处交汇口均已标出，可直接按坐标搭白盒。</p>
+
+  <div class="flowbar">
+    <div class="flowchip"><b>段一</b> 更衣与浅水大厅 <i>0:00–1:40 · 干地 70%</i></div>
+    <div class="flowchip"><b>段二</b> 深水泳道与滑梯塔 <i>1:20–3:30 · 怪物主场</i></div>
+    <div class="flowchip"><b>段三</b> 泵房与出口闸 <i>3:30–6:30 · 终局冲刺</i></div>
+    <div class="flowchip"><b>钥匙</b> ①A1 ②A3 ③B3 ④B5 ⑤C1 <i>段一①②抽1 · 段二③④抽1 · 段三固定⑤</i></div>
+  </div>
+
+  <div class="legend">
+    <h3>图例 LEGEND</h3>
+    <div class="legend-grid">
+      <div class="lg"><span class="sw dry"></span>干地瓷砖</div>
+      <div class="lg"><span class="sw shallow"></span>浅水 0–25cm（×0.85，8m 水纹）</div>
+      <div class="lg"><span class="sw deep"></span>深水 25–60cm（×0.65，不可跑跳，12m 水纹）</div>
+      <div class="lg"><span class="sw wet"></span>湿滑地砖</div>
+      <div class="lg"><span class="sw slab"></span>移动蓝色石板（2×2m）</div>
+      <div class="lg"><span class="sw crack"></span>塌陷方砖（1.8×1.8m）</div>
+      <div class="lg"><span class="sw bounce"></span>弹跳板</div>
+      <div class="lg"><span class="sw pad"></span>下沉浮垫（2×2m）</div>
+      <div class="lg"><span class="sw high"></span>3m 高台 / 泵机平台</div>
+      <div class="lg"><span class="sw key"></span>钥匙候选 ①–⑤</div>
+      <div class="lg"><span class="sw cp"></span>检查点 CP</div>
+      <div class="lg"><span class="sw culvert"></span>池底涵洞 · 怪物水路</div>
+      <div class="lg"><span class="sw gate"></span>排水闸 / 出口</div>
+    </div>
+  </div>
+
+  <!-- ============================== 段一 ============================== -->
+  <section class="card">
+    <div class="card-head">
+      <div class="num">A</div>
+      <div>
+        <h2>段一 · 更衣与浅水大厅</h2>
+        <p class="meta">0:00–1:40 · 干地 70% · 探索段：建立“水会出声、瓷砖会滑”的认知 · 钥匙候选 ① A1 / ② A3</p>
+      </div>
+      <div class="stat">A1 → A5 · 约 88m</div>
+    </div>
+
+    <div class="svg-wrap">
+    <svg viewBox="-3.5 -5.2 96.5 22" role="img" aria-label="段一俯视图：更衣室、淋浴走廊、浅水大厅、断桥池、检票闸口">
+      <defs>
+        <pattern id="gridA" width="1" height="1" patternUnits="userSpaceOnUse">
+          <rect width="1" height="1" fill="#27332f"/>
+          <path d="M1 0H0V1" fill="none" stroke="#354640" stroke-width="0.055"/>
+        </pattern>
+        <pattern id="wetA" width="0.62" height="0.62" patternUnits="userSpaceOnUse">
+          <rect width="0.62" height="0.62" fill="#25403d"/>
+          <path d="M-0.1 0.72 L0.72 -0.1" stroke="#5fa99f" stroke-width="0.16" opacity="0.75"/>
+        </pattern>
+        <marker id="arrA" markerUnits="userSpaceOnUse" markerWidth="1.8" markerHeight="1.8" refX="6.6" refY="5" orient="auto">
+          <path d="M0 0 L10 5 L0 10 z" fill="#f4fff9"/>
+        </marker>
+        <g id="crackA">
+          <rect x="-0.9" y="-0.9" width="1.8" height="1.8" rx="0.16" fill="#ff875f" stroke="#ffd3c0" stroke-width="0.08"/>
+          <path d="M-0.55 -0.6 L0.05 0.05 L-0.2 0.6 M0.05 0.05 L0.62 -0.25" fill="none" stroke="#8e3a23" stroke-width="0.1" stroke-linecap="round"/>
+        </g>
+        <g id="keyA">
+          <circle r="0.82" fill="#f5c869" stroke="#1c1a0d" stroke-width="0.14"/>
+          <circle r="1.2" fill="none" stroke="#f5c869" stroke-width="0.09" stroke-dasharray="0.32 0.28" opacity="0.85"/>
+        </g>
+      </defs>
+
+      <!-- A1 更衣室 -->
+      <rect x="0" y="0" width="16" height="12" fill="url(#gridA)" stroke="#9ab3ac" stroke-width="0.2"/>
+      <rect x="0.25" y="3" width="0.26" height="6" fill="#bfe3dd" opacity="0.5"/>
+      <g fill="#4b5b55" stroke="#7a918a" stroke-width="0.05">
+        <rect x="1.2" y="0.7" width="6.6" height="0.9" rx="0.1"/>
+        <rect x="9.4" y="0.7" width="5.4" height="0.9" rx="0.1"/>
+        <rect x="1.2" y="10.4" width="6.6" height="0.9" rx="0.1"/>
+        <rect x="9.4" y="10.4" width="5.4" height="0.9" rx="0.1"/>
+      </g>
+      <path d="M2.3 .7v.9 M3.4 .7v.9 M4.5 .7v.9 M5.6 .7v.9 M6.7 .7v.9 M10.4 .7v.9 M11.4 .7v.9 M12.4 .7v.9 M13.4 .7v.9 M2.3 10.4v.9 M3.4 10.4v.9 M4.5 10.4v.9 M5.6 10.4v.9 M6.7 10.4v.9 M10.4 10.4v.9 M11.4 10.4v.9 M12.4 10.4v.9 M13.4 10.4v.9" stroke="#26322d" stroke-width="0.07"/>
+      <rect x="6.6" y="5.0" width="4.2" height="0.7" rx="0.2" fill="#6d5f4a"/>
+      <rect x="6.6" y="6.8" width="4.2" height="0.7" rx="0.2" fill="#6d5f4a"/>
+      <use href="#keyA" x="3.0" y="2.85"/>
+      <text x="3.0" y="3.25" text-anchor="middle" class="kt">①</text>
+      <text x="4.5" y="3.15" class="sm gold">储物柜 · 钥匙①候选</text>
+      <!-- CP1 -->
+      <g transform="translate(15.0,3.7)">
+        <path d="M0 0V-1.5" stroke="#f2f5f3" stroke-width="0.13"/>
+        <path d="M0 -1.5 L1.25 -1.15 L0 -0.8 Z" fill="#f2f5f3"/>
+        <circle cx="0" cy="0" r="0.22" fill="#f2f5f3"/>
+      </g>
+      <text x="15.0" y="4.5" text-anchor="end" class="sm">CP1 检查点</text>
+      <text x="0.9" y="7.15" class="xs">入口</text>
+      <circle cx="0.9" cy="6" r="0.32" fill="#f4fff9"/>
+      <text x="8" y="-1.0" text-anchor="middle" class="rt">A1 更衣室 <tspan class="rd">16×12 · 起点</tspan></text>
+
+      <!-- A2 淋浴走廊 -->
+      <rect x="16" y="3" width="18" height="6" fill="url(#wetA)" stroke="#9ab3ac" stroke-width="0.2"/>
+      <rect x="16" y="3" width="18" height="6" fill="#2c6c65" opacity="0.22"/>
+      <path d="M18.6 3.2v0.85 M21.6 3.2v0.85 M24.6 3.2v0.85 M27.6 3.2v0.85 M30.6 3.2v0.85" stroke="#d6e9e3" stroke-width="0.14" opacity="0.85"/>
+      <ellipse cx="21" cy="7.5" rx="1.6" ry="0.5" fill="#1d5b66" opacity="0.6"/>
+      <ellipse cx="28.8" cy="5.0" rx="1.3" ry="0.4" fill="#1d5b66" opacity="0.55"/>
+      <text x="25.2" y="4.6" text-anchor="middle" class="xs aqua">湿滑地砖 · 加减速 ×3 · 滑行 2.4m</text>
+      <text x="25" y="1.85" text-anchor="middle" class="rt">A2 淋浴走廊 <tspan class="rd">18×6 · 湿区</tspan></text>
+
+      <!-- A3 浅水大厅 -->
+      <rect x="34" y="-2" width="24" height="16" fill="url(#gridA)" stroke="#9ab3ac" stroke-width="0.2"/>
+      <rect x="37" y="0.6" width="18" height="10.8" rx="0.4" fill="#1d5b66" stroke="#a8d8d0" stroke-width="0.12"/>
+      <path d="M39 2.2 q1.5 -0.45 3 0 t3 0 M47 1.8 q1.5 0.4 3 0 t3 0 M42.5 9.9 q1.5 -0.4 3 0 t3 0 M49 4.3 q1.4 0.4 2.8 0" fill="none" stroke="#9fe0d8" stroke-width="0.09" opacity="0.4"/>
+      <g fill="#cfd3c3" stroke="#8fa8a0" stroke-width="0.1">
+        <circle cx="41.2" cy="3.2" r="0.55"/><circle cx="51.0" cy="3.2" r="0.55"/>
+        <circle cx="41.2" cy="9.0" r="0.55"/><circle cx="51.0" cy="9.0" r="0.55"/>
+      </g>
+      <!-- 跳板 -->
+      <rect x="37.9" y="11.55" width="3.8" height="0.8" rx="0.2" fill="#d7dfdb" stroke="#8fa8a0" stroke-width="0.08"/>
+      <path d="M38.7 12.35 v0.35 M40.9 12.35 v0.35" stroke="#8fa8a0" stroke-width="0.14"/>
+      <use href="#keyA" x="38.9" y="13.15"/>
+      <text x="38.9" y="13.55" text-anchor="middle" class="kt">②</text>
+      <text x="40.35" y="13.4" class="sm gold">跳板后 · 钥匙②候选</text>
+      <text x="46" y="10.75" text-anchor="middle" class="sm aqua">浅水 0–25cm · 踩水发 8m 水纹</text>
+      <text x="46" y="-2.9" text-anchor="middle" class="rt">A3 浅水大厅 <tspan class="rd">24×16</tspan></text>
+
+      <!-- A4 断桥池 -->
+      <rect x="58" y="-1" width="20" height="14" fill="url(#gridA)" stroke="#9ab3ac" stroke-width="0.2"/>
+      <rect x="60.4" y="1.0" width="11.0" height="9.6" rx="0.3" fill="#1d5b66" stroke="#a8d8d0" stroke-width="0.12"/>
+      <use href="#crackA" x="62.4" y="4.4"/><use href="#crackA" x="65.6" y="4.4"/><use href="#crackA" x="68.8" y="4.4"/>
+      <use href="#crackA" x="62.4" y="7.6"/><use href="#crackA" x="65.6" y="7.6"/><use href="#crackA" x="68.8" y="7.6"/>
+      <text x="65.9" y="2.45" text-anchor="middle" class="xs aqua">上层为备用桥面</text>
+      <text x="65.9" y="9.95" text-anchor="middle" class="sm coral">塌陷方砖 ×6 · 两条桥面任选一条</text>
+      <text x="68" y="-1.9" text-anchor="middle" class="rt">A4 断桥池 <tspan class="rd">20×14</tspan></text>
+
+      <!-- A5 检票闸口 -->
+      <rect x="78" y="3" width="10" height="6" fill="url(#gridA)" stroke="#9ab3ac" stroke-width="0.2"/>
+      <g fill="#c9d4cf" stroke="#7d938d" stroke-width="0.06">
+        <rect x="82.7" y="3.7" width="0.42" height="1.0" rx="0.1"/>
+        <rect x="82.7" y="5.5" width="0.42" height="1.0" rx="0.1"/>
+        <rect x="82.7" y="7.3" width="0.42" height="1.0" rx="0.1"/>
+      </g>
+      <text x="83" y="1.85" text-anchor="middle" class="rt">A5 检票闸口 <tspan class="rd">10×6</tspan></text>
+      <text x="88.8" y="6.25" class="sm">→ 段二</text>
+
+      <!-- 路线 -->
+      <g fill="none" stroke="#f4fff9" stroke-width="0.24" stroke-dasharray="0.9 0.7" opacity="0.92">
+        <path d="M 1 6 H 15.6" marker-end="url(#arrA)"/>
+        <path d="M 16.4 6 H 22" marker-end="url(#arrA)"/>
+        <path d="M 23.2 6 H 29" marker-end="url(#arrA)"/>
+        <path d="M 31.2 6 H 38" marker-end="url(#arrA)"/>
+        <path d="M 38.4 6 L 41.4 7.4 L 45.5 5.2 L 49.5 7.6 L 53.5 6 H 58.9" marker-end="url(#arrA)"/>
+        <path d="M 58.9 6 L 59.8 7.6 H 70.2 L 72.3 7.6 L 74.4 6 H 82" marker-end="url(#arrA)"/>
+        <path d="M 84.2 6 H 88.2" marker-end="url(#arrA)"/>
+      </g>
+    </svg>
+    </div>
+    <p class="scroll-hint">← 左右滑动查看完整地图 →</p>
+
+    <ul class="notes">
+      <li><b>A1 更衣室</b>：起点。储物柜 / 长凳 / 镜子；钥匙①候选（储物柜）。<b>CP1</b> 在 A1 出口 / A2 起。</li>
+      <li><b>A2 淋浴走廊</b>：整段湿滑地砖——加减速时间 ×3，急停滑行约 2.4m，贴墙走更稳。</li>
+      <li><b>A3 浅水大厅</b>：浅水 ×0.85，踩水发 8m 水纹；4 根立柱绕行。跳板后是钥匙②候选（支路小绕行）。</li>
+      <li><b>A4 断桥池</b>：3×2 塌陷方砖跨池（0.6s 塌 / 2.5s 复位），两条桥面任选一条；多人同踩不加速。</li>
+      <li><b>A5 检票闸口</b>：10×6 窄门收束视线，进入段二。</li>
+      <li><b>本段安全窗</b>：怪物 0:10 才在 B1 入场，逆走干地回段一只有 3.8m/s（比奔跑慢）；前 1 分半基本无追逐压力。</li>
+    </ul>
+  </section>
+
+  <!-- ============================== 段二 ============================== -->
+  <section class="card">
+    <div class="card-head">
+      <div class="num">B</div>
+      <div>
+        <h2>段二 · 深水泳道与滑梯塔</h2>
+        <p class="meta">1:20–3:30 · 深水为主 · 怪物主场：追逐、机关读节奏、落水即危险 · 钥匙候选 ③ B3 / ④ B5</p>
+      </div>
+      <div class="stat">B1 → B5 · 约 102m</div>
+    </div>
+
+    <div class="svg-wrap">
+    <svg viewBox="-3 -2.2 109 25.8" role="img" aria-label="段二俯视图：深水泳道、移动石板池、螺旋滑梯塔、跳台高台、浮垫链池、怪物水路">
+      <defs>
+        <pattern id="gridB" width="1" height="1" patternUnits="userSpaceOnUse">
+          <rect width="1" height="1" fill="#27332f"/>
+          <path d="M1 0H0V1" fill="none" stroke="#354640" stroke-width="0.055"/>
+        </pattern>
+        <marker id="arrB" markerUnits="userSpaceOnUse" markerWidth="1.8" markerHeight="1.8" refX="6.6" refY="5" orient="auto">
+          <path d="M0 0 L10 5 L0 10 z" fill="#f4fff9"/>
+        </marker>
+        <marker id="arcB" markerUnits="userSpaceOnUse" markerWidth="1.7" markerHeight="1.7" refX="6.6" refY="5" orient="auto">
+          <path d="M0 0 L10 5 L0 10 z" fill="#7fe0cf"/>
+        </marker>
+        <g id="keyB">
+          <circle r="0.82" fill="#f5c869" stroke="#1c1a0d" stroke-width="0.14"/>
+          <circle r="1.2" fill="none" stroke="#f5c869" stroke-width="0.09" stroke-dasharray="0.32 0.28" opacity="0.85"/>
+        </g>
+      </defs>
+
+      <!-- B1 深水泳道 -->
+      <rect x="0" y="6" width="28" height="10" fill="#0f3944" stroke="#9ab3ac" stroke-width="0.2"/>
+      <rect x="0" y="6" width="2.6" height="10" fill="url(#gridB)" stroke="#9ab3ac" stroke-width="0.14"/>
+      <path d="M 3.2 9.4 H 27.2 M 3.2 12.6 H 27.2" stroke="#bfe9e3" stroke-width="0.08" stroke-dasharray="1.2 0.9" opacity="0.32"/>
+      <text x="15.2" y="7.95" text-anchor="middle" class="sm aqua">深水泳道 · 深水 ×0.65 · 不可跑跳</text>
+      <!-- CP2 -->
+      <g transform="translate(1.3,7.45)">
+        <path d="M0 0V-1.5" stroke="#f2f5f3" stroke-width="0.15"/>
+        <path d="M0 -1.5 L1.25 -1.15 L0 -0.8 Z" fill="#f2f5f3"/>
+        <circle cx="0" cy="0" r="0.24" fill="#f2f5f3"/>
+      </g>
+      <text x="2.9" y="7.1" class="xs">CP2 深水区入口</text>
+      <text x="14" y="4.75" text-anchor="middle" class="rt">B1 深水泳道 <tspan class="rd">28×10 · 检查点 2</tspan></text>
+      <!-- 怪物入场口 -->
+      <circle cx="9.5" cy="14.3" r="1.2" fill="none" stroke="#ff6b6b" stroke-width="0.1" stroke-dasharray="0.42 0.32"/>
+      <circle cx="9.5" cy="14.3" r="0.62" fill="#ff6b6b"/>
+      <text x="9.5" y="12.35" text-anchor="middle" class="sm redl">怪物入场口 · 0:10</text>
+
+      <!-- B2 移动石板池 -->
+      <rect x="28" y="3" width="24" height="16" fill="#0f3944" stroke="#9ab3ac" stroke-width="0.2"/>
+      <text x="40" y="1.25" text-anchor="middle" class="rt">B2 移动石板池 <tspan class="rd">24×16</tspan></text>
+      <text x="40" y="4.95" text-anchor="middle" class="lbl cyan">移动蓝色石板 ×2 · 周期 5 / 4 / 3s</text>
+      <text x="40" y="6.45" text-anchor="middle" class="sm coral">≤3 人同乘，第 4 人踩上 → 0.6s 后沉没 3s</text>
+      <!-- 平台 -->
+      <rect x="28" y="7" width="2.4" height="8" fill="url(#gridB)" stroke="#9ab3ac" stroke-width="0.14"/>
+      <rect x="37.6" y="7.2" width="3.4" height="7.6" fill="url(#gridB)" stroke="#9ab3ac" stroke-width="0.14"/>
+      <rect x="49.4" y="7" width="2.6" height="8" fill="url(#gridB)" stroke="#9ab3ac" stroke-width="0.14"/>
+      <!-- 轨道 S1 -->
+      <path d="M 32.2 11 H 36.4" stroke="#8ed8ff" stroke-width="0.13" stroke-dasharray="0.45 0.35"/>
+      <path d="M 31.95 11 l 0.62 -0.36 v 0.72 z" fill="#8ed8ff"/>
+      <path d="M 36.65 11 l -0.62 -0.36 v 0.72 z" fill="#8ed8ff"/>
+      <rect x="35.4" y="10" width="2" height="2" rx="0.16" fill="none" stroke="#35b8ff" stroke-width="0.13" stroke-dasharray="0.33 0.26" opacity="0.9"/>
+      <rect x="31.2" y="10" width="2" height="2" rx="0.16" fill="#35b8ff" stroke="#c8ecff" stroke-width="0.1"/>
+      <text x="32.2" y="10.95" text-anchor="middle" class="xs" style="fill:#062330;font-weight:800">S1</text>
+      <!-- 轨道 S2 -->
+      <path d="M 42.4 11 H 47.9" stroke="#8ed8ff" stroke-width="0.13" stroke-dasharray="0.45 0.35"/>
+      <path d="M 42.15 11 l 0.62 -0.36 v 0.72 z" fill="#8ed8ff"/>
+      <path d="M 48.15 11 l -0.62 -0.36 v 0.72 z" fill="#8ed8ff"/>
+      <rect x="46.9" y="10" width="2" height="2" rx="0.16" fill="none" stroke="#35b8ff" stroke-width="0.13" stroke-dasharray="0.33 0.26" opacity="0.9"/>
+      <rect x="41.4" y="10" width="2" height="2" rx="0.16" fill="#35b8ff" stroke="#c8ecff" stroke-width="0.1"/>
+      <text x="42.4" y="10.95" text-anchor="middle" class="xs" style="fill:#062330;font-weight:800">S2</text>
+      <text x="40" y="17.95" text-anchor="middle" class="xs aqua">深水 25–60cm</text>
+
+      <!-- B4 先画基底（浅潭会压到它的入口） -->
+      <rect x="62" y="5" width="18" height="12" fill="#0f3944" stroke="#9ab3ac" stroke-width="0.2"/>
+      <text x="71" y="3.35" text-anchor="middle" class="rt">B4 跳台高台 <tspan class="rd">18×12</tspan></text>
+      <!-- 高台 -->
+      <rect x="68.5" y="5.4" width="10.5" height="3.8" fill="#3d4235" stroke="#a9bfb8" stroke-width="0.16"/>
+      <path d="M70 5.6 v3.4 M71.2 5.6 v3.4 M72.4 5.6 v3.4 M73.6 5.6 v3.4 M74.8 5.6 v3.4 M76 5.6 v3.4 M77.2 5.6 v3.4" stroke="#5b6452" stroke-width="0.07" opacity="0.65"/>
+      <text x="73.4" y="7.85" text-anchor="middle" class="lbl" style="font-size:.98px;fill:#f0f6f2">3m 高台（干地）</text>
+      <rect x="78.8" y="6.5" width="1.4" height="2" fill="#3d4235" stroke="#a9bfb8" stroke-width="0.1"/>
+      <!-- 弹跳板 -->
+      <rect x="65.2" y="11.8" width="1.8" height="1.8" rx="0.2" fill="#9be564" stroke="#e3ffd2" stroke-width="0.1"/>
+      <text x="66.1" y="13.3" text-anchor="middle" class="sm" style="fill:#1d2c0d;font-weight:800">P1</text>
+      <rect x="68.6" y="11.8" width="1.8" height="1.8" rx="0.2" fill="#9be564" stroke="#e3ffd2" stroke-width="0.1"/>
+      <text x="69.5" y="13.3" text-anchor="middle" class="sm" style="fill:#1d2c0d;font-weight:800">P2</text>
+      <text x="68.6" y="16.0" text-anchor="middle" class="sm greenl">弹跳板 ×2 → 弹上 3m 高台（每人独立触发）</text>
+
+      <!-- B3 螺旋滑梯塔 -->
+      <circle cx="57" cy="8" r="5" fill="url(#gridB)" stroke="#9ab3ac" stroke-width="0.2"/>
+      <path d="M 53.69 10.59 A 4.2 4.2 0 1 1 60.22 10.70" fill="none" stroke="#7fe0cf" stroke-width="0.4" opacity="0.85" marker-end="url(#arcB)"/>
+      <path d="M 54.19 9.31 A 3.1 3.1 0 1 1 58.55 10.68" fill="none" stroke="#7fe0cf" stroke-width="0.34" opacity="0.65" marker-end="url(#arcB)"/>
+      <circle cx="57" cy="8" r="1.55" fill="#3d4235" stroke="#f5c869" stroke-width="0.12"/>
+      <use href="#keyB" x="57" y="8"/>
+      <text x="57" y="8.4" text-anchor="middle" class="kt">③</text>
+      <text x="56.9" y="12.2" text-anchor="middle" class="xs aqua">螺旋滑梯 6–8s</text>
+      <text x="57" y="1.75" text-anchor="middle" class="rt">B3 螺旋滑梯塔 <tspan class="rd">⌀10 · 塔顶钥匙③候选</tspan></text>
+      <rect x="51" y="10" width="3.4" height="2" fill="url(#gridB)" stroke="#9ab3ac" stroke-width="0.12"/>
+
+      <!-- 浅潭：连接 B3 与 B4 -->
+      <circle cx="61.3" cy="11.5" r="1.9" fill="#1d5b66" stroke="#a8d8d0" stroke-width="0.12"/>
+      <text x="61.3" y="14.15" text-anchor="middle" class="xs aqua">浅潭 · 落水 10m 水纹</text>
+
+      <!-- B5 浮垫链池 -->
+      <rect x="80" y="2" width="22" height="12" fill="#0f3944" stroke="#9ab3ac" stroke-width="0.2"/>
+      <text x="91" y="0.55" text-anchor="middle" class="rt">B5 浮垫链池 <tspan class="rd">22×12</tspan></text>
+      <rect x="80" y="5" width="2.8" height="6" fill="url(#gridB)" stroke="#9ab3ac" stroke-width="0.14"/>
+      <rect x="95.4" y="4.6" width="6.6" height="6.8" fill="url(#gridB)" stroke="#9ab3ac" stroke-width="0.14"/>
+      <rect x="84.7" y="5.7" width="2" height="2" rx="0.34" fill="#f6c744" stroke="#fff0b8" stroke-width="0.1"/>
+      <text x="85.7" y="7.0" text-anchor="middle" class="xs" style="fill:#3a2c0c;font-weight:800">P1</text>
+      <rect x="88.1" y="8.1" width="2" height="2" rx="0.34" fill="#f6c744" stroke="#fff0b8" stroke-width="0.1"/>
+      <text x="89.1" y="9.4" text-anchor="middle" class="xs" style="fill:#3a2c0c;font-weight:800">P2</text>
+      <rect x="91.5" y="5.5" width="2" height="2" rx="0.34" fill="#f6c744" stroke="#fff0b8" stroke-width="0.1"/>
+      <text x="92.5" y="6.8" text-anchor="middle" class="xs" style="fill:#3a2c0c;font-weight:800">P3</text>
+      <text x="98.6" y="5.95" text-anchor="middle" class="xs">浮垫链终点</text>
+      <use href="#keyB" x="98.5" y="7.65"/>
+      <text x="98.5" y="8.05" text-anchor="middle" class="kt">④</text>
+      <text x="98.6" y="9.55" text-anchor="middle" class="sm gold">钥匙④候选</text>
+      <text x="85.4" y="13.25" class="xs" style="fill:#ffe18a">浮垫：1人 3.0s · 2人 2.0s · 3人 1.5s</text>
+
+      <!-- 水路（涵洞） -->
+      <g fill="none" stroke="#ff6b6b" stroke-width="0.17" stroke-dasharray="0.7 0.5" opacity="0.88">
+        <path d="M 9.5 14.3 H 26.4 Q 28.6 14.3 28.6 16.5 V 18.6 H 102.6"/>
+        <path d="M 84.0 18.6 V 12.4"/>
+      </g>
+      <circle cx="84.0" cy="11.85" r="0.62" fill="none" stroke="#ff6b6b" stroke-width="0.14" stroke-dasharray="0.3 0.25"/>
+      <text x="84.0" y="14.95" text-anchor="middle" class="xs redl">交汇口</text>
+      <text x="74" y="20.15" text-anchor="middle" class="xs redl">池底涵洞 · 仅怪物可走（深水速度）</text>
+      <text x="102.9" y="7.95" class="xs">→ C1</text>
+
+      <!-- 路线 -->
+      <g fill="none" stroke="#f4fff9" stroke-width="0.24" stroke-dasharray="0.9 0.7" opacity="0.92">
+        <path d="M 0.6 11 H 8" marker-end="url(#arrB)"/>
+        <path d="M 9.2 11 H 16" marker-end="url(#arrB)"/>
+        <path d="M 17.2 11 H 28.2" marker-end="url(#arrB)"/>
+        <path d="M 28.2 11 H 36" marker-end="url(#arrB)"/>
+        <path d="M 37.8 11 H 44" marker-end="url(#arrB)"/>
+        <path d="M 45 11 H 52.6" marker-end="url(#arrB)"/>
+        <path d="M 61.4 11.5 L 66.1 12.7 L 68.8 12.7" marker-end="url(#arrB)"/>
+        <path d="M 69.5 12.7 C 69.8 10.8 70.9 9.6 72.8 8.8" marker-end="url(#arrB)"/>
+        <path d="M 72.8 8.8 H 79.2" />
+        <path d="M 79.6 7.55 L 82.2 7.8" marker-end="url(#arrB)"/>
+        <path d="M 81.6 7.8 L 85.7 6.7 L 89.1 9.1 L 92.5 6.5 L 95.4 7.8 H 102.2" marker-end="url(#arrB)"/>
+      </g>
+      <!-- 螺旋滑梯入口箭头 -->
+      <path d="M 52.6 11 Q 54.2 10.6 55.2 9.3" fill="none" stroke="#7fe0cf" stroke-width="0.18" stroke-dasharray="0.5 0.4" opacity="0.8" marker-end="url(#arcB)"/>
+    </svg>
+    </div>
+    <p class="scroll-hint">← 左右滑动查看完整地图 →</p>
+
+    <ul class="notes">
+      <li><b>B1 深水泳道</b>：<b>CP2</b> 在入口小平台；怪物 0:10 从池底涵洞口入场（入场后 20 秒不可攻击）。深水不可跑跳，踩水发 12m 水纹。</li>
+      <li><b>B2 移动石板池</b>：两段 2×2 蓝色石板（轨道实时往返）。<b>载 3 人，第 4 人踩上 → 超载 0.6s 后沉没 3s</b>，板上全员落水。</li>
+      <li><b>B3 螺旋滑梯塔</b>：塔顶是钥匙③候选；入塔后走入螺旋滑梯 6–8s，落入浅潭（10m 水纹），出潭进 B4。</li>
+      <li><b>B4 跳台高台</b>：两块弹跳板（P1/P2）弹上 3m 高台；高台是干地安全区，但只能原路或坡道下。</li>
+      <li><b>B5 浮垫链池</b>：3 连下沉浮垫（1/2/3 人 = 3.0/2.0/1.5s），终点平台是钥匙④候选。</li>
+      <li><b>水路交汇口</b>：B1 涵洞口、B5（图下红圈）可窜出；怪物走水路 6.6m/s，落水逃生者进入它的主场。</li>
+    </ul>
+  </section>
+
+  <!-- ============================== 段三 ============================== -->
+  <section class="card">
+    <div class="card-head">
+      <div class="num">C</div>
+      <div>
+        <h2>段三 · 泵房与出口闸</h2>
+        <p class="meta">3:30–6:30 · 高台干地 + 深水池 · 终局冲刺：终局跳、读条开门 · 钥匙⑤固定在 C1 水阀室</p>
+      </div>
+      <div class="stat">C1 → C3 · 约 54m</div>
+    </div>
+
+    <div class="svg-wrap narrow">
+    <svg viewBox="-3 -4.2 62.5 26.4" role="img" aria-label="段三俯视图：泵房走廊、泵心大厅、闸门房">
+      <defs>
+        <pattern id="gridC" width="1" height="1" patternUnits="userSpaceOnUse">
+          <rect width="1" height="1" fill="#27332f"/>
+          <path d="M1 0H0V1" fill="none" stroke="#354640" stroke-width="0.055"/>
+        </pattern>
+        <marker id="arrC" markerUnits="userSpaceOnUse" markerWidth="1.8" markerHeight="1.8" refX="6.6" refY="5" orient="auto">
+          <path d="M0 0 L10 5 L0 10 z" fill="#f4fff9"/>
+        </marker>
+        <g id="keyC">
+          <circle r="0.82" fill="#f5c869" stroke="#1c1a0d" stroke-width="0.14"/>
+          <circle r="1.2" fill="none" stroke="#f5c869" stroke-width="0.09" stroke-dasharray="0.32 0.28" opacity="0.85"/>
+        </g>
+      </defs>
+
+      <!-- C1 泵房走廊 -->
+      <rect x="0" y="4" width="16" height="8" fill="url(#gridC)" stroke="#9ab3ac" stroke-width="0.2"/>
+      <path d="M 1 4.55 H 15 M 1 11.45 H 15" stroke="#6f8a84" stroke-width="0.26" opacity="0.75"/>
+      <path d="M 3.5 4.3 v0.5 M 7.2 4.3 v0.5 M 10 11.2 v0.5 M 14 11.2 v0.5" stroke="#6f8a84" stroke-width="0.32"/>
+      <circle cx="5.2" cy="6.1" r="0.28" fill="#9fe3ff" opacity="0.45"/>
+      <circle cx="5.2" cy="5.55" r="0.2" fill="#9fe3ff" opacity="0.3"/>
+      <!-- 水阀室 -->
+      <rect x="10.6" y="4.25" width="4.4" height="2.75" fill="#3b4642" stroke="#9ab3ac" stroke-width="0.14"/>
+      <text x="12.8" y="4.98" text-anchor="middle" class="xs">水阀室</text>
+      <use href="#keyC" x="12.8" y="5.95"/>
+      <text x="12.8" y="6.35" text-anchor="middle" class="kt">⑤</text>
+      <text x="0.45" y="7.15" class="xs">← B5</text>
+      <text x="8" y="2.35" text-anchor="middle" class="rt">C1 泵房走廊 <tspan class="rd">16×8</tspan></text>
+
+      <!-- C2 泵心大厅 -->
+      <rect x="16" y="-1" width="24" height="20" fill="#0f3944" stroke="#9ab3ac" stroke-width="0.2"/>
+      <text x="28" y="-2.5" text-anchor="middle" class="rt">C2 泵心大厅 <tspan class="rd">24×20</tspan></text>
+      <text x="26.2" y="0.85" text-anchor="middle" class="sm cyan">移动石板 · 终局跳（周期 5/4/3s · 载 3 人）</text>
+      <!-- 入口平台 -->
+      <rect x="16" y="5.8" width="4.2" height="4.8" fill="url(#gridC)" stroke="#9ab3ac" stroke-width="0.14"/>
+      <!-- 泵机平台 -->
+      <rect x="31.2" y="3.4" width="8.8" height="9.8" fill="#3d4235" stroke="#a9bfb8" stroke-width="0.16"/>
+      <path d="M 31.4 8.2 H 33.2 M 37.6 12.2 H 39.8 M 35.6 3.6 V 5.2" stroke="#6f8a84" stroke-width="0.3" opacity="0.8"/>
+      <circle cx="34.2" cy="6.0" r="1.7" fill="#56655f" stroke="#a9bfb8" stroke-width="0.12"/>
+      <circle cx="34.2" cy="6.0" r="0.62" fill="#2c3a35"/>
+      <circle cx="36.9" cy="11.4" r="1.55" fill="#56655f" stroke="#a9bfb8" stroke-width="0.12"/>
+      <circle cx="36.9" cy="11.4" r="0.56" fill="#2c3a35"/>
+      <!-- 石板 S3 -->      <path d="M 21.8 8.2 H 29.6" stroke="#8ed8ff" stroke-width="0.14" stroke-dasharray="0.46 0.36"/>
+      <path d="M 21.5 8.2 l 0.65 -0.38 v 0.76 z" fill="#8ed8ff"/>
+      <path d="M 29.9 8.2 l -0.65 -0.38 v 0.76 z" fill="#8ed8ff"/>
+      <rect x="28.6" y="7.2" width="2" height="2" rx="0.16" fill="none" stroke="#35b8ff" stroke-width="0.13" stroke-dasharray="0.33 0.26" opacity="0.9"/>
+      <rect x="20.8" y="7.2" width="2" height="2" rx="0.16" fill="#35b8ff" stroke="#c8ecff" stroke-width="0.1"/>
+      <text x="21.8" y="8.12" text-anchor="middle" class="xs" style="fill:#062330;font-weight:800">S3</text>
+      <text x="25.6" y="16.5" text-anchor="middle" class="sm aqua">深水池 · 怪物主场</text>
+      <!-- 水路交汇口 -->
+      <path d="M 25.5 21.9 V 17.7" fill="none" stroke="#ff6b6b" stroke-width="0.17" stroke-dasharray="0.6 0.45" opacity="0.9"/>
+      <path d="M 25.5 17.4 l -0.36 0.62 h 0.72 z" fill="#ff6b6b"/>
+      <circle cx="25.5" cy="17.05" r="0.6" fill="none" stroke="#ff6b6b" stroke-width="0.14" stroke-dasharray="0.3 0.25"/>
+      <text x="26.3" y="20.15" class="xs redl">水路交汇口 · 涵洞来自 B5</text>
+
+      <!-- C3 闸门房 -->
+      <rect x="40" y="3" width="14" height="10" fill="url(#gridC)" stroke="#9ab3ac" stroke-width="0.2"/>
+      <text x="47" y="1.65" text-anchor="middle" class="rt">C3 闸门房 <tspan class="rd">14×10</tspan></text>
+      <!-- 控制台 -->
+      <rect x="45.3" y="7.15" width="2.2" height="2.1" rx="0.24" fill="#1f4d5a" stroke="#7fe0cf" stroke-width="0.13"/>
+      <circle cx="46.4" cy="8.2" r="0.34" fill="#7fe0cf"/>
+      <text x="46.3" y="6.15" text-anchor="middle" class="sm cyan">控制台</text>
+      <text x="46.3" y="11.15" text-anchor="middle" class="xs cyan">按住 2.5s 开门</text>
+      <!-- 排水闸 -->
+      <rect x="49.8" y="4.0" width="0.6" height="3.0" fill="#c9d4cf"/>
+      <rect x="49.8" y="9.4" width="0.6" height="2.6" fill="#c9d4cf"/>
+      <rect x="49.92" y="7.0" width="0.36" height="2.4" fill="#ffd166"/>
+      <text x="50.1" y="12.75" text-anchor="middle" class="xs">排水闸</text>
+      <text x="52.4" y="6.55" text-anchor="middle" class="xs">出口</text>
+      <text x="54.8" y="8.35" class="sm">→ 逃出</text>
+      <text x="54.8" y="9.75" class="xs">穿门即胜</text>
+
+      <!-- 路线 -->
+      <g fill="none" stroke="#f4fff9" stroke-width="0.24" stroke-dasharray="0.9 0.7" opacity="0.92">
+        <path d="M 0.4 8.2 H 8.2" marker-end="url(#arrC)"/>
+        <path d="M 9.4 8.2 H 16.3" marker-end="url(#arrC)"/>
+        <path d="M 16.3 8.2 H 24" marker-end="url(#arrC)"/>
+        <path d="M 25 8.2 H 33" marker-end="url(#arrC)"/>
+        <path d="M 33.4 8.2 H 43.5" marker-end="url(#arrC)"/>
+        <path d="M 44.4 8.2 H 50.1" marker-end="url(#arrC)"/>
+        <path d="M 50.1 8.2 H 55.2" marker-end="url(#arrC)"/>
+      </g>
+      <!-- 泵机平台标签 -->
+      <rect x="32.3" y="8.45" width="5.9" height="1.2" rx="0.3" fill="#0b1513" opacity="0.78"/>
+      <text x="35.25" y="9.33" text-anchor="middle" class="xs">泵机平台</text>
+      <!-- 泄水声提示 -->
+      <path d="M 45.4 13.9 q0.8 -0.5 1.6 0 t1.6 0 M 45.4 14.9 q0.8 -0.5 1.6 0 t1.6 0" fill="none" stroke="#9fe3ff" stroke-width="0.12" opacity="0.7"/>
+      <text x="52.3" y="14.35" text-anchor="middle" class="xs cyan">开门读条声全场可听</text>
+    </svg>
+    </div>
+    <p class="scroll-hint">← 左右滑动查看完整地图 →</p>
+
+    <ul class="notes">
+      <li><b>C1 泵房走廊</b>：干地窄走廊（管道 + 蒸汽装饰）；水阀室固定放钥匙⑤，进房顺手拿。</li>
+      <li><b>C2 泵心大厅</b>：深水池 + 单段移动石板（S3，载 3 人）终局跳；池底涵洞交汇口，怪物可从这里窜出。</li>
+      <li><b>C3 闸门房</b>：3/3 后控制台亮灯，到达后<b>按住 2.5s 开门</b>——泄水声全场可听并报方向；松手/受击进度重置。</li>
+      <li><b>到点规则</b>：8:00 瞬间结算，已穿门者算逃出，其余判负（不论闸门是否已开）。</li>
+    </ul>
+  </section>
+
+  <div class="foot">
+    <b>说明</b>：本图为灰盒俯视示意（单位：米，坐标可直接用于 v0.1 白盒搭建）；房间标题旁为尺寸，路线白色虚线为主要流线，红色虚线为<b>怪物专属水路（池底涵洞）</b>。钥匙候选抽取：段一 ①② 抽 1、段二 ③④ 抽 1、段三固定 ⑤；移动石板节拍（周期 5.0/4.0/3.0s）每局对 B2、C2 随机分配。与 `后室泳池跑酷_GDD_v1.0.md` §6 对应。
+  </div>
+
+</div>
+</body>
+</html>

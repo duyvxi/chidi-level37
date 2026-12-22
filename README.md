@@ -6,6 +6,7 @@
 - 范围：**v0.1 单机**（1 逃生者 vs 1 只 AI 初始怪）；联机 v0.2 见 GDD §12（未开工）
 - 设计依据：`后室泳池跑酷_GDD_v1.0.md`（同步 v1.3 修订摘要）、`后室泳池跑酷_v1.3四倍扩图方案.md`（v1.3 四倍扩图，已实施）、`三段跑酷地图_俯视图_v3.html`（680m 荷叶满铺版，含 v1.4 平台 ×1.5 重生成）；旧版 `后室泳池跑酷_v0.1改版优化方案.md`（v1.2）、`三段跑酷地图_俯视图_v2.html` / `_v1.html` 保留
 - 美术：全程序化生成，无外部素材（米白砖瓦 Canvas 贴图、蓝色透明水面 GLSL + 池底焦散、手电筒 SpotLight、简化几何体角色/怪物）
+- **在线游玩（GitHub Pages）**：https://duyvxi.github.io/chidi-level37/ （源码仓库 https://github.com/duyvxi/chidi-level37 ；`main` 分支推送后由 `.github/workflows/deploy.yml` 自动 `npm ci && npm run build` 并部署 `dist/`）
 
 ---
 
@@ -17,11 +18,12 @@ npm install
 npm run dev          # http://127.0.0.1:5173/  （PC / 桌面浏览器）
 npm run build        # 产出 dist/（tsc --noEmit && vite build）
 npm run preview      # http://127.0.0.1:4173/
-npm test             # Vitest：54 个规则与边界单测（world 16 + sim 38）
+npm test             # Vitest：57 个规则与边界单测（world 16 + sim 41）
 npm run typecheck    # tsc --noEmit
 ```
 
-- **手机真机试玩**：同一 Wi-Fi 下 `npx vite --host 0.0.0.0 --port 5173`，手机浏览器打开 `http://<电脑局域网IP>:5173/`；或把 `dist/` 部署到任意 HTTPS 静态站点（CloudStudio / EdgeOne / 对象存储等）。
+- **在线版**：直接打开 https://duyvxi.github.io/chidi-level37/ （Vite `base: './'`，适配 Pages 子路径；PC 键鼠 / 手机横屏触屏均可）。
+- **手机真机试玩**：同一 Wi-Fi 下 `npx vite --host 0.0.0.0 --port 5173`，手机浏览器打开 `http://<电脑局域网IP>:5173/`；或直接访问上面的 GitHub Pages 地址。
 - 本地验证脚本（需先启动 dev server）：
   - `node scripts/shots.mjs desktop|mobile` → 截图到 `shots/`（puppeteer-core 驱动本机 Edge headless）
   - `node scripts/e2e.mjs` → 键鼠 + 触屏端到端验证（结果存 `shots/e2e_result.json`）

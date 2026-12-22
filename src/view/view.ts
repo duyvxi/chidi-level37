@@ -1568,8 +1568,10 @@ export class GameView {
   }
 
   resize(): void {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    // 手机竖屏（html.rot90）下 #app 已旋转 90°，画布本地宽高 = 视口高 × 视口宽
+    const rotated = document.documentElement.classList.contains('rot90');
+    const w = rotated ? window.innerHeight : window.innerWidth;
+    const h = rotated ? window.innerWidth : window.innerHeight;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;

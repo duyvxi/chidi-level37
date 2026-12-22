@@ -766,112 +766,133 @@ button.ghost:active {
   font-variant-numeric: tabular-nums;
 }
 
-#rotateNotice {
-  display: none;
-  position: absolute;
-  inset: 0;
-  z-index: 60;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 24px;
-  background: rgba(3, 8, 8, 0.94);
-  color: #e6f2ee;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.7;
+/* ───────── 横竖屏适配（手机竖屏自动旋转 90°） ─────────
+ * 微信/QQ 等内置浏览器常锁定竖屏，系统旋转不会改变页面方向。
+ * html.rot90 时 main.ts 按「本地宽 = 视口高、本地高 = 视口宽」设 --rot-w/--rot-h，
+ * #app 顺时针旋转 90° 后仍按横屏布局渲染（画布 / HUD / 触控区 / 弹层全部随转），
+ * input.ts 把指针坐标逆变换回应用本地坐标。
+ * 布局尺寸类由 main.ts syncLayout 按「旋转后的本地宽高」切换：
+ *   html.w640 本地宽 ≤640 / html.h500 本地高 ≤500 / html.h520 本地高 ≤520
+ */
+html.rot90 {
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+  --safe-left: 0px;
+  --safe-right: 0px;
 }
-@media (orientation: portrait) and (pointer: coarse) {
-  #rotateNotice {
-    display: flex;
-  }
+html.rot90 #app {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: auto;
+  bottom: auto;
+  width: var(--rot-w, 100vh);
+  height: var(--rot-h, 100vw);
+  transform-origin: 0 0;
+  transform: rotate(90deg) translate(0, -100%);
 }
-body.force-mobile #rotateNotice {
-  display: none;
+/* rot90 下 100vw/100vh 仍指物理竖屏方向，按本地宽高换算 */
+html.rot90 .panel {
+  width: min(860px, calc(var(--rot-w, 100vw) - 28px));
+  max-height: calc(var(--rot-h, 100vh) - 20px);
+}
+html.rot90 .panel.narrow {
+  width: min(560px, calc(var(--rot-w, 100vw) - 28px));
+}
+html.rot90 #toasts {
+  width: min(calc(var(--rot-w, 100vw) * 0.92), 580px);
+}
+html.rot90 #hint {
+  max-width: calc(var(--rot-w, 100vw) * 0.92);
+}
+html.rot90 #staminaWrap {
+  width: clamp(88px, calc(var(--rot-w, 100vw) * 0.2), 210px);
+}
+html.rot90.h500 #staminaWrap {
+  width: clamp(76px, calc(var(--rot-w, 100vw) * 0.16), 150px);
 }
 
 /* ───────── 窄屏 / 矮屏（手机横屏）适配 ───────── */
-@media (max-width: 640px) {
-  .brief-grid {
-    grid-template-columns: 1fr;
-  }
-  #resStats {
-    grid-template-columns: 1fr;
-  }
+
+html.w640 .brief-grid {
+  grid-template-columns: 1fr;
 }
-@media (max-height: 500px) {
-  #topBar {
-    top: calc(6px + var(--safe-top));
-  }
-  #vital,
-  #timerBox {
-    height: 32px;
-  }
-  #staminaWrap {
-    width: clamp(76px, 16vw, 150px);
-  }
-  #toasts {
-    top: calc(46px + var(--safe-top));
-  }
-  #toasts .toast {
-    padding: 5px 12px;
-    font-size: 11.5px;
-  }
-  .round.big {
-    width: 76px;
-    height: 76px;
-    font-size: 17px;
-  }
-  .round.small {
-    width: 56px;
-    height: 56px;
-    margin-bottom: 30px;
-  }
-  #actionBtns {
-    right: calc(14px + var(--safe-right));
-    bottom: calc(12px + var(--safe-bottom));
-    gap: 10px;
-  }
-  #hint {
-    bottom: calc(8px + var(--safe-bottom));
-    font-size: 10.5px;
-    padding: 4px 11px;
-  }
-  body.desktop #hint {
-    bottom: calc(32px + var(--safe-bottom));
-  }
-  .panel {
-    padding: 16px 18px;
-    border-radius: 18px;
-  }
-  .title {
-    font-size: 34px;
-  }
-  .lead {
-    margin: 6px 0 8px;
-    font-size: 12.5px;
-  }
-  .brief-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin: 8px 0 10px;
-  }
-  .brief p {
-    font-size: 11.5px;
-    line-height: 1.55;
-  }
-  .settings-row {
-    margin: 6px 0 10px;
-  }
-  button.cta {
-    padding: 11px 26px;
-    font-size: 14px;
-  }
-  #dragText {
-    bottom: 30%;
-  }
+html.w640 #resStats {
+  grid-template-columns: 1fr;
 }
+
+
+html.h500 #topBar {
+  top: calc(6px + var(--safe-top));
+}
+html.h500 #vital,
+html.h500 #timerBox {
+  height: 32px;
+}
+html.h500 #staminaWrap {
+  width: clamp(76px, 16vw, 150px);
+}
+html.h500 #toasts {
+  top: calc(46px + var(--safe-top));
+}
+html.h500 #toasts .toast {
+  padding: 5px 12px;
+  font-size: 11.5px;
+}
+html.h500 .round.big {
+  width: 76px;
+  height: 76px;
+  font-size: 17px;
+}
+html.h500 .round.small {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 30px;
+}
+html.h500 #actionBtns {
+  right: calc(14px + var(--safe-right));
+  bottom: calc(12px + var(--safe-bottom));
+  gap: 10px;
+}
+html.h500 #hint {
+  bottom: calc(8px + var(--safe-bottom));
+  font-size: 10.5px;
+  padding: 4px 11px;
+}
+html.h500 body.desktop #hint {
+  bottom: calc(32px + var(--safe-bottom));
+}
+html.h500 .panel {
+  padding: 16px 18px;
+  border-radius: 18px;
+}
+html.h500 .title {
+  font-size: 34px;
+}
+html.h500 .lead {
+  margin: 6px 0 8px;
+  font-size: 12.5px;
+}
+html.h500 .brief-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+html.h500 .brief p {
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+html.h500 .settings-row {
+  margin: 6px 0 10px;
+}
+html.h500 button.cta {
+  padding: 11px 26px;
+  font-size: 14px;
+}
+html.h500 #dragText {
+  bottom: 30%;
+}
+
 body.force-mobile #actionBtns {
   display: flex !important;
 }
@@ -883,92 +904,92 @@ body.force-mobile #kbdHints {
 }
 
 /* 手机横屏（矮屏）开始面板压紧，保证「进入泳池」在首屏可见 */
-@media (max-height: 520px) {
-  .start-panel .lead {
-    display: none;
-  }
-  .start-panel .brief-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 7px;
-    margin: 6px 0 8px;
-  }
-  .start-panel .brief {
-    padding: 7px 8px;
-    border-radius: 11px;
-  }
-  .start-panel .brief h3 {
-    font-size: 10.5px;
-    margin-bottom: 2px;
-    letter-spacing: 0.1em;
-  }
-  .start-panel .brief p {
-    font-size: 10px;
-    line-height: 1.45;
-  }
-  .start-panel .title {
-    font-size: 30px;
-    margin: 4px 0 2px;
-  }
-  .start-panel .title .en {
-    font-size: 0.32em;
-    margin-left: 8px;
-  }
-  .start-panel .eyebrow {
-    font-size: 10px;
-    letter-spacing: 0.2em;
-  }
-  .start-panel .settings-row {
-    margin: 4px 0 8px;
-    font-size: 11px;
-    gap: 6px 10px;
-  }
-  .start-panel .settings-row input[type='range'] {
-    width: 110px;
-  }
-  .start-panel .chip-btn {
-    padding: 4px 10px;
-    font-size: 11px;
-  }
-  .start-panel .cta-row .small {
-    font-size: 10.5px;
-  }
-  .start-panel {
-    padding: 12px 16px;
-  }
-  button.cta {
-    padding: 10px 24px;
-    font-size: 13.5px;
-  }
-  #pauseOverlay .panel,
-  #resultOverlay .panel {
-    padding: 14px 18px;
-  }
-  #pauseOverlay .lead {
-    margin: 4px 0 8px;
-    font-size: 11.5px;
-  }
-  #pauseOverlay .small {
-    display: none;
-  }
-  #resultOverlay .lead {
-    margin: 4px 0 8px;
-    font-size: 12px;
-  }
-  #resStats {
-    gap: 6px;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  #resStats .stat-row {
-    padding: 6px 9px;
-  }
-  #resStats .stat-k {
-    font-size: 10.5px;
-  }
-  #resStats .stat-v {
-    font-size: 11.5px;
-  }
-  .res-h {
-    font-size: 24px;
-    margin: 4px 0 2px;
-  }
+
+html.h520 .start-panel .lead {
+  display: none;
 }
+html.h520 .start-panel .brief-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin: 6px 0 8px;
+}
+html.h520 .start-panel .brief {
+  padding: 7px 8px;
+  border-radius: 11px;
+}
+html.h520 .start-panel .brief h3 {
+  font-size: 10.5px;
+  margin-bottom: 2px;
+  letter-spacing: 0.1em;
+}
+html.h520 .start-panel .brief p {
+  font-size: 10px;
+  line-height: 1.45;
+}
+html.h520 .start-panel .title {
+  font-size: 30px;
+  margin: 4px 0 2px;
+}
+html.h520 .start-panel .title .en {
+  font-size: 0.32em;
+  margin-left: 8px;
+}
+html.h520 .start-panel .eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+}
+html.h520 .start-panel .settings-row {
+  margin: 4px 0 8px;
+  font-size: 11px;
+  gap: 6px 10px;
+}
+html.h520 .start-panel .settings-row input[type='range'] {
+  width: 110px;
+}
+html.h520 .start-panel .chip-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+html.h520 .start-panel .cta-row .small {
+  font-size: 10.5px;
+}
+html.h520 .start-panel {
+  padding: 12px 16px;
+}
+html.h520 button.cta {
+  padding: 10px 24px;
+  font-size: 13.5px;
+}
+html.h520 #pauseOverlay .panel,
+html.h520 #resultOverlay .panel {
+  padding: 14px 18px;
+}
+html.h520 #pauseOverlay .lead {
+  margin: 4px 0 8px;
+  font-size: 11.5px;
+}
+html.h520 #pauseOverlay .small {
+  display: none;
+}
+html.h520 #resultOverlay .lead {
+  margin: 4px 0 8px;
+  font-size: 12px;
+}
+html.h520 #resStats {
+  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+html.h520 #resStats .stat-row {
+  padding: 6px 9px;
+}
+html.h520 #resStats .stat-k {
+  font-size: 10.5px;
+}
+html.h520 #resStats .stat-v {
+  font-size: 11.5px;
+}
+html.h520 .res-h {
+  font-size: 24px;
+  margin: 4px 0 2px;
+}
+

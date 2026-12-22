@@ -6,7 +6,7 @@
 - 范围：**v0.1 单机**（1 逃生者 vs 1 只 AI 初始怪）；联机 v0.2 见 GDD §12（未开工）
 - 设计依据：`后室泳池跑酷_GDD_v1.0.md`（同步 v1.3 修订摘要）、`后室泳池跑酷_v1.3四倍扩图方案.md`（v1.3 四倍扩图，已实施）、`三段跑酷地图_俯视图_v3.html`（680m 荷叶满铺版，含 v1.4 平台 ×1.5 重生成）；旧版 `后室泳池跑酷_v0.1改版优化方案.md`（v1.2）、`三段跑酷地图_俯视图_v2.html` / `_v1.html` 保留
 - 美术：全程序化生成，无外部素材（米白砖瓦 Canvas 贴图、蓝色透明水面 GLSL + 池底焦散、手电筒 SpotLight、简化几何体角色/怪物）
-- **在线游玩（GitHub Pages）**：https://duyvxi.github.io/chidi-level37/ （源码仓库 https://github.com/duyvxi/chidi-level37 ；`main` 分支推送后由 `.github/workflows/deploy.yml` 自动 `npm ci && npm run build` 并部署 `dist/`）
+- **在线游玩（GitHub Pages）**：https://duyvxi.github.io/chidi-level37/ （源码仓库 https://github.com/duyvxi/chidi-level37 ；`main` 分支推送后由 `.github/workflows/deploy.yml` 自动 `npm ci && npm run build` 并部署 `dist/`；**手机竖屏/微信内置浏览器锁定竖屏时自动把整个游戏旋转 90° 呈横屏**，把手机横握即可，不再被「请横屏」遮罩卡住）
 
 ---
 
@@ -106,7 +106,8 @@ npm run typecheck    # tsc --noEmit
 |---|---|
 | `npx tsc --noEmit` | **0 错误** |
 | `npx vitest run` | **57 / 57 通过**（`tests/world.test.ts` 16 + `tests/sim.test.ts` 41） |
-| `npx vite build` | **成功**，dist JS **648.34 KB**（gzip 175.65 KB；`index-Bfr2kp_r.js`）+ CSS **15.35 KB**（gzip 4.35 KB；`index-BzTfo3SY.css`） |
+| `npx vite build` | **成功**，dist JS **649.21 KB**（gzip 175.87 KB；`index-DCQ_FxYd.js`）+ CSS **16.09 KB**（gzip 4.45 KB；`index-B3_Vp-6R.css`） |
+| 竖屏自动旋转（无头 Edge，390×844 触屏 + `?mobile=1`，dev 与 4173 生产各一遍） | `html` 类 `rot90 h500 h520`、`--rot-w 844px / --rot-h 390px`、`#app` 矩阵 `matrix(0,1,-1,0,390,0)`、本地 844×390、画布缓冲 1477×682；点开始 → playing；摇杆前推 `vx=3.5`；右半屏滑动 `Δyaw=−0.252`（60px×0.0042）；0 页面错误 |
 | `node scripts/e2e.mjs`（Edge headless + puppeteer-core，真实键鼠/触摸事件） | **33 / 33 通过**（dev 5173 与 preview 4173 生产构建各跑一遍；见 `shots/e2e_result.json`） |
 | `node scripts/pointer_test.mjs` | Pointer Lock 成功、鼠标移动改变 yaw（Δ −0.86）、失锁自动进入 paused |
 | 实机截图 | `shots/desktop_*.png`（1440×900 共 18 张：含手电开/关对比、俯视平台、怪物）+ `shots/mobile_*.png`（844×390 触屏 19 张，含 `mobile_04_after_gate.png`） |
@@ -177,6 +178,7 @@ npm run typecheck    # tsc --noEmit
 17. **平台 ×1.5（v1.4）与测试口径**：生成器把平台尺寸再 ×√1.5（`PAD_AREA_K=1.5`）重跑，330 平台逐池数量不变、坐标整体换版；校验：面积普通 ≤9 m² / 钥匙台 ≤10.5 m²（实测 max 8.67 / 10.39，均 4.76）、互不重叠且净间隙 ≥1.10、与机关/岸台 ≥0.42、11 池连通且 2-连通、含机关踏面最大空隙 5.09m（A5）。单测「铺满度」只按平台+岸台采样（不含机关），实测最大 6.21m（A5，上限 6.5m），两者口径不同不矛盾。walk（9m/0.45s）与大平台数量未变。
 18. **E2E 按模拟时间**：无头软渲染帧率低（7–10fps，dt 截断 0.05 → 模拟慢于墙上时钟），速度断言一律「按住直到 sim.elapsed 前进指定秒数」再量位移；`shots.mjs` 截图同理由 headless 驱动。
 19. **空中操舵（v1.4.1 修复）**：`updateAir(dt, input)` 在空中同样读取移动输入——有方向输入时向当前档位目标速度加速（脚下柱体为水则 ×0.5 且禁疾跑，避免水中连跳刷疾跑速度），且**只补足沿输入方向的速度、不削减已有更高动量**（奔跑起跳 / 跃过水面仍保持 7.5 m/s、6.0m 跳距）；无方向输入保持原速（纯抛物线）。修复的问题：在水里贴住平台立柱时 `groundAllowed` 每帧把 `vx/vz` 清零，原地起跳瞬间水平速度为 0 且空中无输入加速，只会垂直起落、无法越上平台边缘；修复后贴柱起跳 + 持续推方向可正常落上平台（仍受 `airAllowed` 约束：脚底高度 ≥ 平台顶 − 0.45m，即 y ≥ −0.45 时才能越过平台侧壁进入其投影）。
+20. **手机竖屏自动旋转（替代旧「请将手机横屏」遮罩）**：微信/QQ 等内置浏览器锁定竖屏时，系统旋转不会改变页面方向，旧方案只用 `@media (orientation: portrait) and (pointer: coarse)` 显示全屏遮罩挡住游戏。现改为：`main.ts` 的 `syncLayout()` 在该媒体条件成立时给 `<html>` 加 `rot90`，按「本地宽 = 视口高、本地高 = 视口宽」写入 `--rot-w / --rot-h`；CSS 令 `#app`（含画布、HUD、触控区、弹层）顺时针旋转 90° 仍以横屏布局渲染；`input.ts` 的 `toLocal()` 把 `clientX/clientY` 逆变换回应用本地坐标（`x_l = clientY`、`y_l = 视口宽 − clientX`）供摇杆基座定位/推杆向量与滑动视角使用（DOM 按钮命中由浏览器对变换后元素自动处理）；`view.ts` 的 `resize()` 按旋转后的本地宽高设渲染器尺寸与相机宽高比。原三条布局 `@media` 改为按旋转后本地宽高切换的 `html.w640 / html.h500 / html.h520` 类（`syncLayout` 同步维护），并覆盖 `rot90` 下仍用物理竖屏 `vw/vh` 的 `panel/toasts/hint/stamina` 等尺寸，使竖屏下视觉效果与横屏 844×390 一致。横屏/桌面下 `rot90` 不生效，行为与之前完全相同。
 
 ---
 

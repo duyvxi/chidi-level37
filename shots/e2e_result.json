@@ -122,12 +122,12 @@
   {
     "name": "mobile: 摇杆盘沿 = 步行 3.5（不耗体力）",
     "pass": true,
-    "extra": "dx=3.85/sim1s"
+    "extra": "dx=3.68/sim1s"
   },
   {
     "name": "mobile: 摇杆拖出 1.4× = 疾跑 7.5（耗体力）",
     "pass": true,
-    "extra": "dx=5.37/sim0.7s st=88.4"
+    "extra": "dx=5.38/sim0.7s st=88.4"
   },
   {
     "name": "mobile: 右半屏滑动转向",

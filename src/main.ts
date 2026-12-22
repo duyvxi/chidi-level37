@@ -21,6 +21,30 @@ const isDesktop = params.has('mobile') ? false : coarse ? false : fine;
 document.body.classList.add(isDesktop ? 'desktop' : 'touch');
 if (params.has('mobile')) document.body.classList.add('force-mobile');
 
+// ───────── 横竖屏适配：手机竖屏（含微信/QQ 等锁定竖屏的内置浏览器）自动把整个游戏旋转 90° 横屏显示 ─────────
+// rot90：#app 旋转 90°，本地宽=视口高、本地高=视口宽；w640/h500/h520 为按「旋转后的本地宽高」切换的紧凑布局类
+const rootEl = document.documentElement;
+function syncLayout(): void {
+  const rotated = window.matchMedia('(orientation: portrait) and (pointer: coarse)').matches;
+  rootEl.classList.toggle('rot90', rotated);
+  const lw = rotated ? window.innerHeight : window.innerWidth;
+  const lh = rotated ? window.innerWidth : window.innerHeight;
+  rootEl.style.setProperty('--rot-w', `${lw}px`);
+  rootEl.style.setProperty('--rot-h', `${lh}px`);
+  rootEl.classList.toggle('w640', lw <= 640);
+  rootEl.classList.toggle('h500', lh <= 500);
+  rootEl.classList.toggle('h520', lh <= 520);
+}
+syncLayout();
+window.addEventListener('resize', () => {
+  syncLayout();
+  view?.resize();
+});
+window.addEventListener('orientationchange', () => {
+  syncLayout();
+  view?.resize();
+});
+
 const canvas = $<HTMLCanvasElement>('game');
 const lookZone = $('lookZone');
 const joyZone = $('joystickZone');

@@ -65,6 +65,16 @@ export class InputController {
     });
   }
 
+  /**
+   * 指针视口坐标 → 应用本地坐标。
+   * 手机竖屏（html.rot90）时 #app 顺时针旋转 90° 且「本地宽=视口高、本地高=视口宽」：
+   * 正变换 X = Wv − y_l、Y = x_l，故逆变换 x_l = clientY、y_l = 视口宽 − clientX。
+   */
+  private toLocal(clientX: number, clientY: number): { x: number; y: number } {
+    if (!document.documentElement.classList.contains('rot90')) return { x: clientX, y: clientY };
+    return { x: clientY, y: window.innerWidth - clientX };
+  }
+
   private resetJoystick(): void {
     this.joyId = null;
     this.joyX = this.joyY = this.joyMag = 0;
@@ -83,19 +93,21 @@ export class InputController {
       } catch {
         /* noop */
       }
-      this.joyOX = e.clientX;
-      this.joyOY = e.clientY;
+      const down = this.toLocal(e.clientX, e.clientY);
+      this.joyOX = down.x;
+      this.joyOY = down.y;
       this.joyX = this.joyY = this.joyMag = 0;
-      this.joyBase.style.left = `${e.clientX}px`;
-      this.joyBase.style.top = `${e.clientY}px`;
+      this.joyBase.style.left = `${down.x}px`;
+      this.joyBase.style.top = `${down.y}px`;
       this.joyBase.classList.add('active');
       this.joyKnob.style.transform = 'translate(-50%, -50%)';
     });
     zone.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this.joyId) return;
       e.preventDefault();
-      const dx = e.clientX - this.joyOX;
-      const dy = e.clientY - this.joyOY;
+      const cur = this.toLocal(e.clientX, e.clientY);
+      const dx = cur.x - this.joyOX;
+      const dy = cur.y - this.joyOY;
       const len = Math.hypot(dx, dy);
       const R = 54;
       const MAXK = 1.45 * R; // v1.4：摇杆球可拖出轮盘（拖出 >1.4× 半径 = 疾跑）
@@ -127,8 +139,9 @@ export class InputController {
       if (this.lookId !== null) return;
       e.preventDefault();
       this.lookId = e.pointerId;
-      this.lookX = e.clientX;
-      this.lookY = e.clientY;
+      const down = this.toLocal(e.clientX, e.clientY);
+      this.lookX = down.x;
+      this.lookY = down.y;
       try {
         lz.setPointerCapture(e.pointerId);
       } catch {
@@ -138,10 +151,11 @@ export class InputController {
     lz.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this.lookId) return;
       e.preventDefault();
-      const dx = e.clientX - this.lookX;
-      const dy = e.clientY - this.lookY;
-      this.lookX = e.clientX;
-      this.lookY = e.clientY;
+      const cur = this.toLocal(e.clientX, e.clientY);
+      const dx = cur.x - this.lookX;
+      const dy = cur.y - this.lookY;
+      this.lookX = cur.x;
+      this.lookY = cur.y;
       this.yaw -= dx * 0.0042 * this.sens;
       this.pitch = clamp(this.pitch - dy * 0.0032 * this.sens, -1.05, 1.05);
     });

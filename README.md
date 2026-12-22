@@ -27,6 +27,7 @@ npm run typecheck    # tsc --noEmit
 - 本地验证脚本（需先启动 dev server）：
   - `node scripts/shots.mjs desktop|mobile` → 截图到 `shots/`（puppeteer-core 驱动本机 Edge headless）
   - `node scripts/e2e.mjs` → 键鼠 + 触屏端到端验证（结果存 `shots/e2e_result.json`）
+  - `node scripts/portrait_test.mjs` → 手机竖屏（390×844 触屏仿真）自动旋转 90° 与触控坐标回归（`BASE_URL=https://duyvxi.github.io/chidi-level37/` 可直接测线上）
   - `node scripts/pointer_test.mjs` → 指针锁定 / 鼠标视角 / 失锁自动暂停
 - 地图数据生成（已内置于 `src/sim/platforms.ts`，改图时才需要重跑）：
   `scripts/map/lily_big.py`（v5 荷叶平台生成/校验库，v1.4 平台面积 ×1.5）→ `scripts/map/gen_map_v5.py`（驱动 + 导出 `platforms_v5.generated.ts` / `map_v5.generated.json`）→ `scripts/map/export_src_platforms.py`（写成 `src/sim/platforms.ts`）→ `scripts/map/stats_v4v5.py`（重算 `stats_v4v5.json` 的 v5 段）→ `scripts/map/gen_map_v5_html.py`（俯视图 v3）。旧版 `lily.py` / `gen_map_v4.py`（v1.2 340m）保留。
@@ -107,7 +108,7 @@ npm run typecheck    # tsc --noEmit
 | `npx tsc --noEmit` | **0 错误** |
 | `npx vitest run` | **57 / 57 通过**（`tests/world.test.ts` 16 + `tests/sim.test.ts` 41） |
 | `npx vite build` | **成功**，dist JS **649.21 KB**（gzip 175.87 KB；`index-DCQ_FxYd.js`）+ CSS **16.09 KB**（gzip 4.45 KB；`index-B3_Vp-6R.css`） |
-| 竖屏自动旋转（无头 Edge，390×844 触屏 + `?mobile=1`，dev 与 4173 生产各一遍） | `html` 类 `rot90 h500 h520`、`--rot-w 844px / --rot-h 390px`、`#app` 矩阵 `matrix(0,1,-1,0,390,0)`、本地 844×390、画布缓冲 1477×682；点开始 → playing；摇杆前推 `vx=3.5`；右半屏滑动 `Δyaw=−0.252`（60px×0.0042）；0 页面错误 |
+| 竖屏自动旋转（`node scripts/portrait_test.mjs`，无头 Edge 390×844 触屏 + `?mobile=1`） | **10 / 10 通过**（dev 5173 与线上 `https://duyvxi.github.io/chidi-level37/` 各一遍）：`html` 类 `rot90 h500 h520`、`--rot-w 844px / --rot-h 390px`、`#app` 矩阵 `matrix(0,1,-1,0,390,0)`、本地 844×390、画布缓冲 1477×682、旧「请横屏」遮罩已移除；点开始 → playing；摇杆前推 `vx=3.50`；右半屏滑动 `Δyaw=−0.252`（60px×0.0042）；0 页面错误 |
 | `node scripts/e2e.mjs`（Edge headless + puppeteer-core，真实键鼠/触摸事件） | **33 / 33 通过**（dev 5173 与 preview 4173 生产构建各跑一遍；见 `shots/e2e_result.json`） |
 | `node scripts/pointer_test.mjs` | Pointer Lock 成功、鼠标移动改变 yaw（Δ −0.86）、失锁自动进入 paused |
 | 实机截图 | `shots/desktop_*.png`（1440×900 共 18 张：含手电开/关对比、俯视平台、怪物）+ `shots/mobile_*.png`（844×390 触屏 19 张，含 `mobile_04_after_gate.png`） |

@@ -22,6 +22,11 @@
               <rect x="14" y="4" width="4" height="16" rx="1.2" fill="currentColor" />
             </svg>
           </button>
+          <button id="settingsBtn" class="icon-btn" aria-label="设置" title="设置">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M12 8.2a3.8 3.8 0 100 7.6 3.8 3.8 0 000-7.6zm8.4 3.8l1.9 1.5-1.8 3.1-2.3-.7a7.3 7.3 0 01-1.6.9L16 19.2h-3.6l-.6-2.4c-.6-.2-1.1-.5-1.6-.9l-2.3.7-1.8-3.1 1.9-1.5a7.4 7.4 0 010-1.8L3.9 8.7 5.7 5.6l2.3.7c.5-.4 1-.7 1.6-.9l.6-2.4H14l.6 2.4c.6.2 1.1.5 1.6.9l2.3-.7 1.8 3.1-1.9 1.5c.1.6.1 1.2 0 1.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+            </svg>
+          </button>
           <button id="btnLight" class="icon-btn on" aria-label="手电筒" aria-pressed="true">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path d="M9 3h6l1 4H8l1-4z" fill="currentColor" />
@@ -43,6 +48,13 @@
             <span class="timer-label">TIME</span>
             <span id="timer">10:00</span>
           </div>
+        </div>
+
+        <div id="monsterHud" class="glass hidden">
+          <span class="mon-stat">剩余逃生者 <b id="monRemain">0</b></span>
+          <span class="mon-sep">·</span>
+          <span class="mon-stat">已感染 <b id="monInfected">0</b></span>
+          <span id="monRoleTag" class="mon-tag">怪物</span>
         </div>
 
         <div id="sonarArrow" aria-hidden="true">
@@ -79,23 +91,23 @@
       <!-- 开始 -->
       <div id="startOverlay" class="overlay">
         <div class="panel start-panel">
-          <div class="eyebrow">LEVEL 37 · v0.1 · v1.4 统一水域（680m）· 荷叶平台 / 手电筒 / 5m 视野</div>
+          <div class="eyebrow">LEVEL 37 · 改版 v1.6 · 宽水道水网（680m）· 联机感染局 · 自定义按键</div>
           <h1 class="title">池底 <span class="en">THE DEEP END</span></h1>
           <p class="lead">
-            Level 37 的瓷砖与齐腰深的水空无一人，只有吊灯嗡鸣和远处的水声。找齐 3 把钥匙，按住 2.5 秒打开排水闸——池底的东西会听见你的每一步水声。
+            Level 37 的瓷砖与齐腰深的水空无一人，只有吊灯嗡鸣和远处的水声。找齐 3 把钥匙，按住 2.5 秒打开排水闸——池底的东西会听见你的每一步水声；联机感染局里，被抓到的逃生者也会变成它。
           </p>
           <div class="brief-grid">
             <div class="brief">
               <h3>目标</h3>
-              <p>跑酷途中找齐 3 把钥匙（团队进度）→ 泵房尽头闸门房按住 2.5 秒开闸 → 穿门逃出。10:00 到点未逃出判负；被扑抓回最近检查点（钥匙保留、诱饵补满、计时不重置）。</p>
+              <p>跑酷途中找齐 3 把钥匙（团队进度）→ 泵房尽头闸门房按住 2.5 秒开闸 → 穿门逃出。10:00 到点未逃出判负；扑抓只会把你拽入水，普攻才会抓人。联机感染局里被抓会变成次级怪继续追人。</p>
             </div>
             <div class="brief">
               <h3>触屏操作</h3>
-              <p>左半屏按住拖动＝浮动摇杆：盘内静步 2.2（无声）/ 盘沿步行 3.5 / 拖出轮盘 1.4 倍疾跑 7.5；右半屏拖动＝视角；右下「跳」/ 靠近闸门变「按住开门」；「诱饵」最远 11m 抛出；左上圆形按钮切换手电筒。</p>
+              <p>左半屏按住拖动＝浮动摇杆：盘内静步 2.2（无声）/ 盘沿步行 3.5 / 拖出轮盘 1.4 倍疾跑 7.5；右半屏拖动＝视角；右下「跳」/ 靠近闸门变「按住开门」；「诱饵」最远 11m 抛出；左上圆形按钮切换手电筒。可在「设置」里自定义按键位置与大小。</p>
             </div>
             <div class="brief">
-              <h3>键鼠操作</h3>
-              <p>WASD 步行 3.5 · Shift 疾跑 7.5 · 按住 C 静步 2.2 · Space 跳 · G 投诱饵 · E 按住开门 · F 手电筒 · 鼠标视角（点击画面锁定）· Esc / P 暂停。建议佩戴耳机。</p>
+              <h3>键鼠操作 / 联机</h3>
+              <p>WASD 步行 3.5 · Shift 疾跑 7.5 · 按住 C 静步 2.2 · Space 跳 · G 投诱饵 · E 按住开门 · F 手电筒 · 鼠标视角（点击画面锁定）· Esc / P 暂停。联机 2–6 人：创建房间分享 6 位房间码，房主可指定怪物玩家（怪物为第三人称追尾视角）。</p>
             </div>
             <div class="brief">
               <h3>声音铁律</h3>
@@ -107,10 +119,17 @@
             <input id="sens" type="range" min="0.4" max="2" step="0.1" value="1" />
             <span id="sensVal">1.0</span>
             <button id="muteBtn" class="chip-btn" type="button">音效：开</button>
+            <button id="openSettingsBtn" class="chip-btn" type="button">设置 / 自定义按键</button>
+          </div>
+          <div class="net-row">
+            <input id="playerName" class="text-input" maxlength="8" placeholder="昵称（默认玩家）" autocomplete="off" />
+            <button id="createRoomBtn" class="ghost" type="button">创建联机房间</button>
+            <input id="joinCode" class="text-input code-input" maxlength="6" placeholder="房间码" autocomplete="off" />
+            <button id="joinRoomBtn" class="ghost" type="button">加入房间</button>
           </div>
           <div class="cta-row">
-            <button id="startBtn" class="cta" type="button">进入泳池</button>
-            <span class="small" style="margin: 0">朋友向非商业 Demo · 无账号 · 建议横屏</span>
+            <button id="startBtn" class="cta" type="button">单人进入泳池</button>
+            <span class="small" style="margin: 0">朋友向非商业 Demo · 无账号 · 建议横屏 · 联机走 P2P 直连</span>
           </div>
         </div>
       </div>
@@ -123,6 +142,7 @@
           <p class="lead">计时已停。回到泳池会继续这一局。</p>
           <div class="cta-row">
             <button id="pauseResume" class="cta" type="button">继续</button>
+            <button id="pauseSettings" class="ghost" type="button">设置 / 自定义按键</button>
             <button id="pauseRestart" class="ghost" type="button">重开本局（换随机种子）</button>
           </div>
           <p class="small">键鼠：WASD 步行 · Shift 疾跑 · C 静步 · Space 跳 · G 诱饵 · E 开门 · 鼠标视角<br />触屏：左摇杆（盘内静步 / 盘沿步行 / 拖出 1.4× 疾跑）· 右半屏滑动视角 · 右下大按钮跳 / 按住开门 · 诱饵按钮</p>
@@ -138,8 +158,75 @@
           <div id="resStats"></div>
           <div class="cta-row" style="margin-top: 18px">
             <button id="resAgain" class="cta" type="button">再来一局</button>
+            <button id="resLobbyBtn" class="ghost hidden" type="button">返回房间</button>
             <button id="resHome" class="ghost" type="button">返回标题</button>
           </div>
+        </div>
+      </div>
+
+      <!-- 设置 -->
+      <div id="settingsOverlay" class="overlay hidden">
+        <div class="panel narrow">
+          <div class="eyebrow">SETTINGS</div>
+          <h2 class="res-h">设置</h2>
+          <div class="settings-list">
+            <div class="settings-row">
+              <label for="setSens">视角灵敏度</label>
+              <input id="setSens" type="range" min="0.4" max="2" step="0.1" value="1" />
+              <span id="setSensVal">1.0</span>
+            </div>
+            <div class="settings-row">
+              <label for="setJoyOpacity">摇杆透明度</label>
+              <input id="setJoyOpacity" type="range" min="0.35" max="1" step="0.05" value="1" />
+              <span id="setJoyOpacityVal">100%</span>
+            </div>
+            <div class="settings-row">
+              <button id="setMute" class="chip-btn" type="button">音效：开</button>
+              <button id="setResetLayout" class="chip-btn" type="button">恢复默认布局</button>
+            </div>
+          </div>
+          <p class="small">自定义按键：进入布局编辑后可拖动左摇杆、视角滑动区、跳跃、按住开门、诱饵、手电筒、暂停按钮的位置，并单独缩放 0.6×–1.8×。配置保存在本机浏览器。</p>
+          <div class="cta-row">
+            <button id="openLayoutBtn" class="cta" type="button">自定义按键布局</button>
+            <button id="settingsClose" class="ghost" type="button">完成</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 自定义按键布局 -->
+      <div id="layoutOverlay" class="overlay layout-overlay hidden">
+        <div id="layoutStage"></div>
+        <div id="layoutBar" class="glass">
+          <span id="layoutSel">移动摇杆</span>
+          <button id="layoutShrink" class="chip-btn" type="button">－</button>
+          <span id="layoutScaleVal">100%</span>
+          <button id="layoutGrow" class="chip-btn" type="button">＋</button>
+          <button id="layoutResetOne" class="chip-btn" type="button">重置此项</button>
+          <button id="layoutDone" class="cta" type="button">完成</button>
+        </div>
+        <div id="layoutTip">拖动控件调整位置 · 点选后缩放 · 不影响真实对局</div>
+      </div>
+
+      <!-- 联机大厅 -->
+      <div id="lobbyOverlay" class="overlay hidden">
+        <div class="panel narrow">
+          <div class="eyebrow">ONLINE · LEVEL 37</div>
+          <h2 class="res-h">联机大厅</h2>
+          <div id="lobbyCodeRow" class="lobby-code-row hidden">
+            房间码 <b id="lobbyCode">------</b>
+            <button id="copyCodeBtn" class="chip-btn" type="button">复制</button>
+          </div>
+          <div id="lobbyStatus" class="small" style="margin: 8px 0">正在连接…</div>
+          <div id="lobbyPlayers"></div>
+          <div class="settings-row">
+            <label for="lobbyMonster">初始怪物</label>
+            <select id="lobbyMonster" class="text-input"></select>
+          </div>
+          <div class="cta-row">
+            <button id="lobbyStartBtn" class="cta" type="button">开始游戏</button>
+            <button id="lobbyLeaveBtn" class="ghost" type="button">离开房间</button>
+          </div>
+          <p class="small">2–6 人感染局：怪物抓中逃生者后对方变成次级怪继续追；共享钥匙与闸门；10:00 结算。房主可指定谁先当怪物（选怪物者为第三人称追尾视角）。断线超过 30 秒由 AI 接管。</p>
         </div>
       </div>
     </div>

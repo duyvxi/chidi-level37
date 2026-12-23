@@ -15,6 +15,7 @@ export class InputController {
   private jumpQueued = false;
   private throwQueued = false;
   private gateHeld = false;
+  private meleeQueued = false;
 
   private joyId: number | null = null;
   private joyOX = 0;
@@ -52,6 +53,7 @@ export class InputController {
       if (e.repeat) return;
       if (code === 'Space') this.jumpQueued = true;
       if (code === 'KeyG') this.throwQueued = true;
+      if (code === 'KeyE') this.meleeQueued = true;
       if (code === 'KeyP' || code === 'Escape') this.onPauseKey();
       this.keys.add(code);
     });
@@ -109,7 +111,8 @@ export class InputController {
       const dx = cur.x - this.joyOX;
       const dy = cur.y - this.joyOY;
       const len = Math.hypot(dx, dy);
-      const R = 54;
+      // v1.6：半径随自定义摇杆尺寸（#joyBase 宽度）自适应
+      const R = Math.max(22, (this.joyBase.offsetWidth || 116) / 2);
       const MAXK = 1.45 * R; // v1.4：摇杆球可拖出轮盘（拖出 >1.4× 半径 = 疾跑）
       const k = len > MAXK ? MAXK / len : 1;
       const kx = dx * k;
@@ -205,6 +208,7 @@ export class InputController {
       this.btnGate,
       () => {
         this.gateHeld = true;
+        this.meleeQueued = true;
       },
       () => {
         this.gateHeld = false;
@@ -214,7 +218,7 @@ export class InputController {
 
   resetForRound(): void {
     this.keys.clear();
-    this.jumpQueued = this.throwQueued = false;
+    this.jumpQueued = this.throwQueued = this.meleeQueued = false;
     this.gateHeld = false;
     this.resetJoystick();
     this.lookId = null;
@@ -276,9 +280,25 @@ export class InputController {
     inp.throwDirX = fwdX;
     inp.throwDirZ = fwdZ;
     inp.interactHeld = k.has('KeyE') || this.gateHeld;
+    inp.pounceRequested = this.jumpQueued;
+    inp.meleeRequested = this.meleeQueued;
+    inp.sonarRequested = this.throwQueued;
+    inp.aimYaw = this.yaw;
     this.jumpQueued = false;
     this.throwQueued = false;
+    this.meleeQueued = false;
     return inp;
+  }
+
+  /** 外部（联机/怪物技能按钮）注入边沿输入 */
+  queuePounce(): void {
+    this.jumpQueued = true;
+  }
+  queueSonar(): void {
+    this.throwQueued = true;
+  }
+  queueMelee(): void {
+    this.meleeQueued = true;
   }
 
   requestLock(): void {

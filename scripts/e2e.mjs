@@ -254,14 +254,14 @@ const browser = await puppeteer.launch({
   await page.waitForFunction(() => window.__game.state === 'playing', { timeout: 8000 });
   ok('mobile: 触屏点击开始 → playing', true);
 
-  // 触屏摇杆三档（按模拟时间 1.0s 测）：盘内轻推=静步 2.2；盘沿 54px=步行 3.5；拖出 1.4×（>75.6px）=疾跑 7.5
-  const jq = await dragJoystickSim(page, 0, -20, 1.0); // 20px → mag 0.37（盘内）
+  // 触屏摇杆三档（按模拟时间 1.0s 测）：v1.6 摇杆默认 116px（R=58）；盘内 <0.95R 静步 2.2；盘沿 ~1.0R 步行 3.5；拖出 >1.4R 疾跑 7.5
+  const jq = await dragJoystickSim(page, 0, -20, 1.0); // 20px → mag 0.34（盘内）
   ok('mobile: 摇杆盘内轻推 = 静步 2.2（不耗体力）', jq.dx > 1.85 && jq.dx < 2.75 && jq.st === 100, `dx=${jq.dx.toFixed(2)}/sim1s`);
 
-  const jw = await dragJoystickSim(page, 0, -54, 1.0); // 54px → mag 1.0（盘沿）
+  const jw = await dragJoystickSim(page, 0, -60, 1.0); // 60px → mag 1.03（盘沿）
   ok('mobile: 摇杆盘沿 = 步行 3.5（不耗体力）', jw.dx > 3.1 && jw.dx < 4.5 && jw.st === 100, `dx=${jw.dx.toFixed(2)}/sim1s`);
 
-  const js = await dragJoystickSim(page, 0, -90, 0.7); // 90px → mag 1.67（拖出 1.4×）
+  const js = await dragJoystickSim(page, 0, -95, 0.7); // 95px → mag 1.64（拖出 1.4×）
   ok('mobile: 摇杆拖出 1.4× = 疾跑 7.5（耗体力）', js.dx > 4.7 && js.dx < 6.9 && js.st < 100, `dx=${js.dx.toFixed(2)}/sim0.7s st=${js.st.toFixed(1)}`);
 
   // 右半屏滑动视角
@@ -343,11 +343,17 @@ const browser = await puppeteer.launch({
   await page.close();
 }
 
-await browser.close();
+// 无头 Edge 偶发卡在 close()：限时等待后强制收尾，保证结果文件与退出码稳定
+await Promise.race([browser.close().catch(() => {}), sleep(3000)]);
+try {
+  browser.process()?.kill();
+} catch {
+  /* noop */
+}
 const failed = results.filter((r) => !r.pass);
 fs.writeFileSync('D:/wd缓存/后室游戏/shots/e2e_result.json', JSON.stringify(results, null, 2));
 console.log(`\nSUMMARY: ${results.length - failed.length}/${results.length} passed`);
 if (failed.length) {
   console.error('FAILED:', failed.map((f) => f.name).join(' ; '));
-  process.exitCode = 2;
 }
+process.exit(failed.length ? 2 : 0);

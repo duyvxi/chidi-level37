@@ -27,7 +27,7 @@
   {
     "name": "desktop: C 静步 2.2（更慢）",
     "pass": true,
-    "extra": "dx=2.21/sim1s"
+    "extra": "dx=2.24/sim1s"
   },
   {
     "name": "desktop: Shift 疾跑 7.5 更快且耗体力",
@@ -97,7 +97,7 @@
   {
     "name": "desktop: 被抓后钥匙保留 / 诱饵补满 / 体力回满 / 计时继续",
     "pass": true,
-    "extra": "{\"x\":3,\"z\":14,\"keys\":3,\"decoys\":2,\"st\":100,\"timeLeft\":596.4749000000023,\"cp\":0,\"tlBefore\":600}"
+    "extra": "{\"x\":3,\"z\":14,\"keys\":3,\"decoys\":2,\"st\":100,\"timeLeft\":596.5000000000032,\"cp\":0,\"tlBefore\":600}"
   },
   {
     "name": "desktop: 到点 timeout → 判负结算",
@@ -127,17 +127,17 @@
   {
     "name": "mobile: 摇杆盘内轻推 = 静步 2.2（不耗体力）",
     "pass": true,
-    "extra": "dx=2.34/sim1s"
+    "extra": "dx=2.20/sim1s"
   },
   {
     "name": "mobile: 摇杆盘沿 = 步行 3.5（不耗体力）",
     "pass": true,
-    "extra": "dx=3.51/sim1s"
+    "extra": "dx=3.56/sim1s"
   },
   {
     "name": "mobile: 摇杆拖出 1.4× = 疾跑 7.5（耗体力）",
     "pass": true,
-    "extra": "dx=5.56/sim0.7s st=87.7"
+    "extra": "dx=5.63/sim0.7s st=88.0"
   },
   {
     "name": "mobile: 右半屏滑动转向",

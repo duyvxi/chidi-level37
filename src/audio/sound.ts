@@ -110,10 +110,16 @@ export class SoundManager {
   }
 
   toggleMute(): boolean {
-    this.muted = !this.muted;
+    this.setMuted(!this.muted);
+    return this.muted;
+  }
+  setMuted(v: boolean): void {
+    this.muted = v;
     if (this.ctx && this.master) {
       this.master.gain.setTargetAtTime(this.muted ? 0 : 0.62, this.ctx.currentTime, 0.04);
     }
+  }
+  get isMuted(): boolean {
     return this.muted;
   }
 

@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "peerjs": "^1.5.5",
     "proxy-agent": "^6.5.0",
     "three": "^0.170.0"
   },

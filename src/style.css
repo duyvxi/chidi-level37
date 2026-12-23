@@ -100,14 +100,15 @@ canvas#game {
 }
 
 #topBar {
+  /* v1.6：改为 display:contents，子元素直接用 #hud 作为定位包含块（支持自定义按键布局） */
+  display: contents;
+}
+#settingsBtn {
   position: absolute;
-  top: calc(10px + var(--safe-top));
   left: calc(12px + var(--safe-left));
-  right: calc(12px + var(--safe-right));
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  top: calc(56px + var(--safe-top));
+  z-index: 4;
+  pointer-events: auto;
 }
 #pauseBtn {
   pointer-events: auto;
@@ -134,7 +135,7 @@ canvas#game {
   box-shadow: 0 0 14px rgba(255, 215, 154, 0.28), inset 0 0 10px rgba(255, 215, 154, 0.12);
 }
 .icon-btn:active {
-  transform: scale(0.94);
+  filter: brightness(1.25);
 }
 
 .glass {
@@ -148,6 +149,7 @@ canvas#game {
 #vital {
   position: absolute;
   left: 50%;
+  top: calc(10px + var(--safe-top));
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -223,6 +225,9 @@ canvas#game {
 }
 
 #timerBox {
+  position: absolute;
+  right: calc(12px + var(--safe-right));
+  top: calc(10px + var(--safe-top));
   height: 38px;
   padding: 0 14px;
   border-radius: 999px;
@@ -367,15 +372,18 @@ canvas#game {
   opacity: 0.94;
 }
 
-/* 操作按钮 */
+/* 操作按钮（v1.6：按钮各自绝对定位，由 layout.ts 设置位置/缩放） */
 #actionBtns {
-  position: absolute;
-  right: calc(20px + var(--safe-right));
-  bottom: calc(20px + var(--safe-bottom));
-  display: flex;
-  align-items: flex-end;
-  gap: 14px;
+  display: contents;
   pointer-events: none;
+}
+#btnJump,
+#btnDecoy,
+#btnGate,
+#pauseBtn,
+#btnLight {
+  position: absolute;
+  z-index: 4;
 }
 .round {
   pointer-events: auto;
@@ -424,7 +432,7 @@ canvas#game {
   color: rgba(210, 236, 229, 0.62);
 }
 .round.pressed {
-  transform: scale(0.93);
+  transform: translate(-50%, -50%) scale(calc(var(--ctrl-s, 1) * 0.93));
   filter: brightness(1.12);
 }
 .round.small .decoy-label {
@@ -498,7 +506,9 @@ body.desktop #kbdHints {
 body.desktop #hint {
   bottom: calc(40px + var(--safe-bottom));
 }
-body.desktop #actionBtns,
+body.desktop #btnJump,
+body.desktop #btnDecoy,
+body.desktop #btnGate,
 body.desktop #joystickZone,
 body.desktop #joyBase,
 body.desktop #pauseBtn {
@@ -528,8 +538,8 @@ body.touch .round.big {
   position: fixed;
   left: -200px;
   top: -200px;
-  width: 116px;
-  height: 116px;
+  width: var(--joy-size, 116px);
+  height: var(--joy-size, 116px);
   border-radius: 50%;
   border: 1.5px solid rgba(208, 238, 232, 0.32);
   background: radial-gradient(circle, rgba(127, 224, 207, 0.1), rgba(8, 22, 20, 0.3) 72%);
@@ -541,14 +551,14 @@ body.touch .round.big {
   transition: opacity 0.12s ease;
 }
 #joyBase.active {
-  opacity: 1;
+  opacity: var(--joy-opacity, 1);
 }
 #joyKnob {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 48px;
-  height: 48px;
+  width: var(--joy-knob, 48px);
+  height: var(--joy-knob, 48px);
   border-radius: 50%;
   background: radial-gradient(circle at 34% 30%, rgba(206, 246, 238, 0.94), rgba(86, 160, 148, 0.86));
   border: 1px solid rgba(236, 252, 248, 0.55);
@@ -849,10 +859,12 @@ html.h500 .round.small {
   height: 56px;
   margin-bottom: 30px;
 }
-html.h500 #actionBtns {
-  right: calc(14px + var(--safe-right));
-  bottom: calc(12px + var(--safe-bottom));
-  gap: 10px;
+html.h500 #vital,
+html.h500 #timerBox {
+  top: calc(6px + var(--safe-top));
+}
+html.h500 #settingsBtn {
+  top: calc(48px + var(--safe-top));
 }
 html.h500 #hint {
   bottom: calc(8px + var(--safe-bottom));
@@ -893,7 +905,9 @@ html.h500 #dragText {
   bottom: 30%;
 }
 
-body.force-mobile #actionBtns {
+body.force-mobile #btnJump,
+body.force-mobile #btnDecoy,
+body.force-mobile #btnGate {
   display: flex !important;
 }
 body.force-mobile #joystickZone {
@@ -993,3 +1007,327 @@ html.h520 .res-h {
   margin: 4px 0 2px;
 }
 
+
+
+/* ───────── v1.6：设置 / 自定义布局 / 联机大厅 / 怪物 HUD ───────── */
+#monsterHud {
+  position: absolute;
+  left: 50%;
+  top: calc(56px + var(--safe-top));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #d8ece6;
+  white-space: nowrap;
+  z-index: 3;
+}
+#monsterHud b {
+  color: var(--gold);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#monsterHud .mon-sep {
+  color: var(--dim);
+}
+#monsterHud .mon-tag {
+  margin-left: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 143, 127, 0.16);
+  border: 1px solid rgba(255, 143, 127, 0.45);
+  color: #ffb3a4;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+}
+
+.net-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.text-input {
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(190, 230, 220, 0.28);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e9f5f1;
+  padding: 0 13px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  outline: none;
+  min-width: 0;
+}
+.text-input:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 2px rgba(127, 224, 207, 0.16);
+}
+.code-input {
+  width: 92px;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  text-align: center;
+}
+select.text-input {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+}
+.settings-list {
+  margin: 8px 0 4px;
+}
+.settings-list .settings-row {
+  margin: 8px 0;
+}
+#settingsOverlay .cta-row,
+#lobbyOverlay .cta-row {
+  margin-top: 14px;
+}
+body.touch #settingsBtn {
+  display: inline-flex;
+}
+body.desktop #settingsBtn {
+  display: inline-flex;
+}
+
+.lobby-code-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #a9beb7;
+  margin-top: 8px;
+}
+.lobby-code-row b {
+  font-size: 24px;
+  letter-spacing: 0.32em;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+#lobbyPlayers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
+.lobby-player {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(160, 205, 195, 0.14);
+  font-size: 12.5px;
+}
+.lobby-player .lp-name {
+  color: #e9f5f1;
+  font-weight: 700;
+}
+.lobby-player .lp-role {
+  font-size: 11px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(127, 224, 207, 0.12);
+  border: 1px solid rgba(127, 224, 207, 0.3);
+  color: #bff0e6;
+}
+.lobby-player .lp-role.monster {
+  background: rgba(255, 143, 127, 0.14);
+  border-color: rgba(255, 143, 127, 0.42);
+  color: #ffb3a4;
+}
+.lobby-player .lp-role.me {
+  outline: 1px solid rgba(255, 215, 154, 0.5);
+}
+
+/* 自定义按键布局层：不模糊背景，代理框可拖动 */
+.overlay.layout-overlay {
+  background: rgba(2, 8, 7, 0.42);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 0;
+  align-items: stretch;
+  justify-content: flex-start;
+  overflow: hidden;
+  z-index: 40;
+}
+#layoutStage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.layout-proxy {
+  position: absolute;
+  border-radius: 16px;
+  border: 2px dashed rgba(127, 224, 207, 0.65);
+  background: rgba(127, 224, 207, 0.1);
+  color: #e9f5f1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  touch-action: none;
+  cursor: move;
+  transform: translate(-50%, -50%);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+  user-select: none;
+}
+.layout-proxy.round-proxy {
+  border-radius: 50%;
+}
+.layout-proxy.selected {
+  border-style: solid;
+  border-color: var(--gold);
+  background: rgba(255, 215, 154, 0.18);
+  box-shadow: 0 0 0 3px rgba(255, 215, 154, 0.2), 0 0 24px rgba(255, 215, 154, 0.25);
+}
+.layout-proxy .lp-size {
+  font-size: 10px;
+  color: var(--gold);
+  font-weight: 800;
+}
+#layoutBar {
+  position: absolute;
+  left: 50%;
+  top: calc(8px + var(--safe-top));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  z-index: 2;
+  font-size: 12px;
+  color: #e3f1ed;
+  white-space: nowrap;
+  max-width: calc(100% - 16px);
+}
+#layoutBar #layoutSel {
+  font-weight: 800;
+  color: var(--gold);
+  min-width: 74px;
+  text-align: center;
+}
+#layoutBar .cta {
+  padding: 8px 18px;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+}
+#layoutTip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(10px + var(--safe-bottom));
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: rgba(220, 240, 234, 0.7);
+  white-space: nowrap;
+  z-index: 2;
+  pointer-events: none;
+}
+html.h500 #layoutBar {
+  top: 4px;
+  padding: 4px 10px;
+  gap: 6px;
+}
+html.h500 #monsterHud {
+  top: calc(44px + var(--safe-top));
+}
+
+/* ───────── v1.6：怪物技能按钮 / 大厅补充态 ───────── */
+.round.cooling {
+  filter: saturate(0.55) brightness(0.86);
+}
+#btnJump.ready,
+#btnDecoy.ready {
+  border-color: var(--teal);
+  box-shadow: 0 0 22px rgba(127, 224, 207, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+#btnGate.ready {
+  border-color: var(--gold);
+  background: radial-gradient(circle at 34% 28%, rgba(140, 116, 76, 0.9), rgba(28, 22, 12, 0.9));
+  box-shadow: 0 0 24px rgba(255, 215, 154, 0.42), inset 1px 0 0 rgba(255, 255, 255, 0.2);
+}
+#btnJump.mon::before,
+#btnDecoy.mon::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  background: conic-gradient(var(--teal) calc(var(--p, 0) * 1turn), rgba(255, 255, 255, 0.13) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  pointer-events: none;
+  opacity: 0.9;
+}
+#btnDecoy.mon .decoy-label {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+#btnDecoy.mon .decoy-num {
+  font-size: 11px;
+  letter-spacing: 0;
+}
+#btnGate.mon::before {
+  background: conic-gradient(var(--gold) calc(var(--p, 0) * 1turn), rgba(255, 255, 255, 0.13) 0);
+}
+#btnGate.mon {
+  font-size: 17px;
+}
+
+/* force-mobile 调试模式下仍需尊重 .hidden（否则怪物次级怪隐藏按钮失效） */
+body.force-mobile #btnJump.hidden,
+body.force-mobile #btnGate.hidden,
+body.force-mobile #btnDecoy.hidden,
+body.force-mobile #btnLight.hidden {
+  display: none !important;
+}
+
+/* 联机大厅：玩家列表标签 / 离线 / 错误提示 */
+.lobby-player.offline {
+  opacity: 0.5;
+}
+.lobby-player .lp-tags {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.lobby-player .lp-tag {
+  font-size: 11px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(127, 224, 207, 0.12);
+  border: 1px solid rgba(127, 224, 207, 0.3);
+  color: #bff0e6;
+  white-space: nowrap;
+}
+.lobby-player .lp-tag.monster {
+  background: rgba(255, 143, 127, 0.14);
+  border-color: rgba(255, 143, 127, 0.42);
+  color: #ffb3a4;
+}
+#lobbyStatus.err {
+  color: #ff9c8c;
+}
+#lobbyStartBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: saturate(0.6);
+}
+#lobbyLeaveBtn {
+  padding: 11px 22px;
+  font-size: 14px;
+}

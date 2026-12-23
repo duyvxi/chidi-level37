@@ -34,7 +34,7 @@ import {
 } from '../sim/world';
 import { NAV } from '../sim/nav';
 import { VIEW, SURV, MONSTER } from '../sim/config';
-import type { Simulation } from '../sim/sim';
+import type { Simulation, MonsterState } from '../sim/sim';
 import type { SimEvent } from '../sim/config';
 
 // v1.5：视野可见度 5→7.5m（×1.5）→ 纯黑雾密度 0.18→0.12（7.5m 处衰减与旧 5m 相同：e^(-0.81)≈44% 透过）
@@ -50,6 +50,22 @@ const MONSTER_WATER_Y = WATER_Y - 1.94; // 怪物在水中：只露头/背在水
 const MONSTER_VIS = VIEW.VISIBLE_RANGE; // 7.5m 内才渲染
 const TOWER_C = { x: TOWER_BASE.cx as number, z: TOWER_BASE.cz as number };
 const TOWER_WALL_R = 5.02 * Math.SQRT2; // v1.3：7.099（塔基 r7.071 + 墙皮）
+
+interface AvatarView {
+  kind: 'survivor' | 'infected';
+  root: THREE.Group;
+  rig: THREE.Group;
+  mat: THREE.MeshStandardMaterial;
+  darkMat: THREE.MeshStandardMaterial;
+  glow: THREE.Sprite;
+  glowMat: THREE.SpriteMaterial;
+  label: THREE.Sprite;
+  labelMat: THREE.SpriteMaterial;
+  labelName: string;
+  vis: number;
+  yaw: number;
+  phase: number;
+}
 
 interface LampSpot {
   x: number;
@@ -143,6 +159,11 @@ export class GameView {
   private monsterY = 0;
   private monsterYaw = 0;
   private monsterPhase = 0;
+
+  // v1.6 联机：其他玩家化身（逃生者 / 次级怪）+ 本地怪物第三人称
+  private avatars = new Map<number, AvatarView>();
+  private labelTexCache = new Map<string, THREE.Texture>();
+  private monsterMode = false;
 
   // 玩家手臂 viewmodel
   private armL!: THREE.Group;
@@ -1249,6 +1270,263 @@ export class GameView {
     this.armR.add(this.heldDecoy);
   }
 
+  // ───────── v1.6 其他玩家化身 / 怪物第三人称 ─────────
+  private makeLabelTex(text: string, color: string): THREE.Texture {
+    const key = `${text}|${color}`;
+    const hit = this.labelTexCache.get(key);
+    if (hit) return hit;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const g = c.getContext('2d');
+    if (g) {
+      g.font = 'bold 32px "PingFang SC","Microsoft YaHei",sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 8;
+      g.strokeStyle = 'rgba(0,0,0,0.78)';
+      g.strokeText(text, 128, 34);
+      g.fillStyle = color;
+      g.fillText(text, 128, 34);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.labelTexCache.set(key, tex);
+    return tex;
+  }
+
+  private buildAvatar(kind: 'survivor' | 'infected'): AvatarView {
+    const root = new THREE.Group();
+    const isInf = kind === 'infected';
+    const mat = new THREE.MeshStandardMaterial({
+      color: isInf ? '#071a16' : '#c9d6d2',
+      roughness: isInf ? 0.25 : 0.75,
+      metalness: isInf ? 0.35 : 0.02,
+      emissive: isInf ? '#06302a' : '#0e1c19',
+      emissiveIntensity: isInf ? 0.55 : 0.28,
+      transparent: true,
+      opacity: 0,
+    });
+    const darkMat = new THREE.MeshStandardMaterial({
+      color: isInf ? '#051210' : '#3c4f4c',
+      roughness: 0.72,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 0,
+    });
+    const rig = new THREE.Group();
+    rig.scale.setScalar(isInf ? 0.9 : 1);
+    root.add(rig);
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.72, 10), mat);
+    torso.position.y = 1.05;
+    torso.scale.set(1, 1, 0.62);
+    rig.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(isInf ? 0.24 : 0.175, 12, 10), mat);
+    head.position.set(0, isInf ? 1.72 : 1.6, 0);
+    head.scale.set(1, isInf ? 1.2 : 1.05, 0.95);
+    rig.add(head);
+    if (isInf) {
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.235, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), mat);
+      crown.position.set(0, 1.78, 0);
+      crown.scale.set(0.95, 1.4, 1);
+      rig.add(crown);
+    }
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.075, 0.72, 8), darkMat);
+      leg.position.set(side * 0.12, 0.38, 0);
+      rig.add(leg);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, isInf ? 0.95 : 0.62, 8), isInf ? mat : darkMat);
+      arm.position.set(side * (isInf ? 0.34 : 0.31), isInf ? 1.02 : 1.08, 0);
+      arm.rotation.z = side * (isInf ? 0.18 : 0.08);
+      if (isInf) arm.rotation.x = -0.35;
+      rig.add(arm);
+    }
+    const glowMat = new THREE.SpriteMaterial({
+      map: this.glowTex,
+      color: 0x7fe0cf,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      opacity: 0.95,
+    });
+    const glow = new THREE.Sprite(glowMat);
+    glow.scale.set(2.6, 3.2, 1);
+    glow.position.y = 1.0;
+    glow.visible = false;
+    root.add(glow);
+    const labelMat = new THREE.SpriteMaterial({
+      map: this.makeLabelTex('玩家', '#d8fff7'),
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.95,
+    });
+    const label = new THREE.Sprite(labelMat);
+    label.scale.set(1.8, 0.45, 1);
+    label.position.y = 2.3;
+    label.visible = false;
+    root.add(label);
+    root.visible = false;
+    this.scene.add(root);
+    return { kind, root, rig, mat, darkMat, glow, glowMat, label, labelMat, labelName: '', vis: 0, yaw: 0, phase: Math.random() * 6 };
+  }
+
+  private poseMonster(mo: MonsterState, dt: number): void {
+    const raw = rawLookupBase(mo.x, mo.z);
+    const targetY = raw?.kind === 'shallow' ? MONSTER_WATER_Y : DRY_Y;
+    this.monsterY += (targetY - this.monsterY) * Math.min(1, dt * 4);
+    let dy = Math.PI / 2 - mo.yaw - this.monsterYaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    this.monsterYaw += dy * Math.min(1, dt * 4.5);
+    this.monsterRoot.position.set(mo.x, this.monsterY, mo.z);
+    this.monsterRoot.rotation.y = this.monsterYaw;
+    const moving = mo.isMoving;
+    this.monsterPhase += dt * (moving ? 5.5 : 2.0);
+    this.monsterRig.position.y = Math.sin(this.monsterPhase) * (moving ? 0.05 : 0.025);
+    let lean = 0.16;
+    let armSwing = 0;
+    let armRaise = 0;
+    if (mo.state === 'windup') {
+      lean = -0.18;
+      armRaise = 1.9 * (1 - mo.windupT / 0.35);
+    } else if (mo.state === 'dash') {
+      lean = 0.42;
+      armRaise = 1.25;
+    } else if (mo.state === 'recover') {
+      lean = 0.32;
+    } else if (mo.state === 'chase') {
+      lean = 0.22;
+      armSwing = moving ? 0.45 : 0.15;
+    } else if (mo.state === 'patrol' || mo.state === 'investigate') {
+      lean = 0.12;
+      armSwing = moving ? 0.26 : 0.05;
+    }
+    this.monsterRig.rotation.x = lean;
+    if (armRaise > 0) {
+      this.monsterArmL.rotation.x = -armRaise;
+      this.monsterArmR.rotation.x = -armRaise;
+    } else {
+      this.monsterArmL.rotation.x = Math.sin(this.monsterPhase) * armSwing;
+      this.monsterArmR.rotation.x = -Math.sin(this.monsterPhase) * armSwing;
+    }
+  }
+
+  /** 怪物玩家第三人称追尾肩后视角：镜头在怪物后上方约 4m，可用 yaw/pitch 环视 */
+  private thirdPersonCamera(m: MonsterState, yaw: number, pitch: number): void {
+    const dist = 4.0;
+    const cp = Math.cos(pitch);
+    const fx = -Math.sin(yaw) * cp;
+    const fy = Math.sin(pitch);
+    const fz = -Math.cos(yaw) * cp;
+    const raw = rawLookupBase(m.x, m.z);
+    const gy = raw && raw.kind === 'shallow' ? WATER_Y : DRY_Y;
+    const ty = gy + 1.25;
+    const cx = m.x - fx * dist;
+    let cy = ty - fy * dist + 0.55;
+    const cz = m.z - fz * dist;
+    const minY = gy + 0.35;
+    if (cy < minY) cy = minY;
+    this.camera.position.set(cx, cy, cz);
+    this.camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  }
+
+  private updateAvatars(sim: Simulation, dt: number, rx: number, rz: number, monsterMode: boolean, myMon: MonsterState | null, myPid: number): void {
+    const alive = new Set<number>();
+    for (const q of sim.players) {
+      if (q.pid === myPid) continue;
+      if (q.role === 'monster') continue; // 初始怪玩家由主怪物渲染通道处理
+      if (q.escaped) continue;
+      if (q.online === false && !q.infected) continue;
+      const qm = sim.monsterOf(q.pid);
+      const isInf = q.infected && !!qm;
+      let ax = q.x;
+      let az = q.z;
+      let ay = q.y;
+      let yaw = 0;
+      let moving = false;
+      if (isInf && qm) {
+        ax = qm.x;
+        az = qm.z;
+        const raw = rawLookupBase(ax, az);
+        ay = raw && raw.kind === 'shallow' ? POOL_Y + 0.1 : DRY_Y;
+        yaw = Math.PI / 2 - qm.yaw;
+        moving = qm.isMoving;
+      } else {
+        ay = q.y;
+        const sp = Math.hypot(q.vx, q.vz);
+        moving = sp > 0.3;
+        if (moving) yaw = Math.atan2(q.vx, q.vz);
+      }
+      const kind: 'survivor' | 'infected' = isInf ? 'infected' : 'survivor';
+      let av = this.avatars.get(q.pid);
+      if (!av || av.kind !== kind) {
+        if (av) {
+          this.scene.remove(av.root);
+        }
+        av = this.buildAvatar(kind);
+        this.avatars.set(q.pid, av);
+      }
+      alive.add(q.pid);
+      const dist = Math.hypot(ax - rx, az - rz);
+      let show = false;
+      let op = 1;
+      let glow = false;
+      let reveal = false;
+      if (monsterMode) {
+        reveal = !!myMon && myMon.revealT > 0 && myMon.sonarTargetPid === q.pid && dist <= MONSTER.SONAR_REVEAL_RANGE;
+        if (isInf) {
+          show = dist <= 12;
+          op = 0.75;
+        } else {
+          if (dist <= 2.5) {
+            show = true;
+            op = Math.min(1, Math.max(0.3, (2.5 - dist) / 0.6));
+          }
+          if (reveal) {
+            show = true;
+            op = 0.95;
+            glow = true;
+          }
+        }
+      } else if (isInf) {
+        if (dist <= MONSTER_VIS) {
+          show = true;
+          op = 0.5 * Math.min(1, Math.max(0.14, (MONSTER_VIS - dist) / 2.0));
+        }
+      } else if (dist <= MONSTER_VIS && hasLineOfSight(ax, az, rx, rz)) {
+        show = true;
+        op = Math.min(1, Math.max(0.14, (MONSTER_VIS - dist) / 2.0));
+      }
+      av.vis += ((show ? 1 : 0) - av.vis) * Math.min(1, dt * 8);
+      const vis = av.vis;
+      const opacity = show ? op * vis : 0;
+      av.mat.opacity = opacity;
+      av.darkMat.opacity = opacity;
+      av.root.visible = vis > 0.04 && opacity > 0.02;
+      av.phase += dt * (moving ? 7.5 : 2.0);
+      av.yaw = yaw;
+      av.root.position.set(ax, ay + (moving ? Math.abs(Math.sin(av.phase)) * 0.045 : 0), az);
+      av.root.rotation.y = yaw;
+      // 名称标签
+      const wanted = q.name + (isInf ? ' · 已感染' : '');
+      if (av.labelName !== wanted) {
+        av.labelName = wanted;
+        av.labelMat.map = this.makeLabelTex(wanted, isInf ? '#ffb3a3' : '#d8fff7');
+        av.labelMat.needsUpdate = true;
+      }
+      av.label.visible = show && vis > 0.3;
+      av.labelMat.opacity = 0.95 * vis;
+      av.glow.visible = glow && av.root.visible;
+      av.glowMat.opacity = 0.55 + 0.35 * Math.sin(this.timeU.value * 9);
+    }
+    for (const [pid, av] of this.avatars) {
+      if (!alive.has(pid)) {
+        this.scene.remove(av.root);
+        this.avatars.delete(pid);
+      }
+    }
+  }
+
   private buildRings(): void {
     const geo = new THREE.RingGeometry(0.86, 1.0, 40);
     geo.rotateX(-Math.PI / 2);
@@ -1361,18 +1639,25 @@ export class GameView {
     this.gateY = 0;
     this.gateBars.position.y = 0;
     this.monsterVis = 0;
+    this.monsterMode = false;
     this.monsterRoot.visible = false;
+    for (const av of this.avatars.values()) this.scene.remove(av.root);
+    this.avatars.clear();
+    this.armRig.visible = true;
     this.throwAnim = 0;
     this.catchDrop = 0;
     this.fovKick = 0;
   }
 
   // ───────── 事件 → 视觉反馈 ─────────
-  onEvent(ev: SimEvent): void {
+  onEvent(ev: SimEvent, sim?: Simulation): void {
+    const myPid = sim ? sim.player.pid : 0;
     // v1.4 Q26-B：逃生者视野不渲染水纹发光环（水波「发光」只属于怪物感知）——只剩水声/脚步音效
     if (ev.type === 'ripple' || ev.type === 'splash') {
       if (ev.x === undefined || ev.z === undefined) return;
-      if (ev.source === 'slide' || ev.source === 'splash') this.fovKick = Math.max(this.fovKick, 2);
+      if (ev.source === 'slide' || ev.source === 'splash') {
+        if (ev.pid === undefined || ev.pid === myPid) this.fovKick = Math.max(this.fovKick, 2);
+      }
       return;
     }
     if (ev.type === 'decoyLand') {
@@ -1383,7 +1668,7 @@ export class GameView {
         this.lingering.push({ x: ev.x, z: ev.z, y: this.waterYAt(ev.x, ev.z), t: 0, next: 0.3 });
       }
     } else if (ev.type === 'decoyThrow') {
-      this.throwAnim = 1;
+      if (ev.pid === undefined || ev.pid === myPid) this.throwAnim = 1;
     } else if (ev.type === 'bounce') {
       if (ev.x !== undefined && ev.z !== undefined) {
         const idx = BOUNCE_PADS.findIndex((b) => Math.abs(b.x - (ev.x as number)) < 0.05);
@@ -1391,14 +1676,16 @@ export class GameView {
       }
     } else if (ev.type === 'pull') {
       // v1.5：被扑抓拽入水（只拉近身位，不受伤）→ 轻微镜头前冲
-      this.fovKick = Math.max(this.fovKick, -3);
+      if (ev.targetPid === undefined || ev.targetPid === myPid) this.fovKick = Math.max(this.fovKick, -3);
+      else if (ev.pid === myPid) this.fovKick = Math.max(this.fovKick, 2);
     } else if (ev.type === 'melee') {
       // v1.5：普攻命中（唯一伤害来源）→ 比扑抓更强的镜头冲击
-      this.fovKick = -8;
+      if (ev.targetPid === undefined || ev.targetPid === myPid) this.fovKick = -8;
+      else if (ev.pid === myPid) this.fovKick = Math.max(this.fovKick, 2.5);
     } else if (ev.type === 'caught') {
-      this.fovKick = Math.min(this.fovKick, -6);
+      if (ev.targetPid === undefined || ev.targetPid === myPid) this.fovKick = Math.min(this.fovKick, -6);
     } else if (ev.type === 'pounceDash') {
-      this.fovKick = 3;
+      if (ev.pid === undefined || ev.pid === myPid) this.fovKick = 3;
     } else if (ev.type === 'gateOpen') {
       this.fovKick = 1.5;
     }
@@ -1408,6 +1695,11 @@ export class GameView {
   sync(sim: Simulation, dt: number, yaw: number, pitch: number, locked: boolean): void {
     this.timeU.value += dt;
     const p = sim.player;
+    const myMon = sim.monsterOf(p.pid);
+    const monsterMode = !!myMon;
+    this.monsterMode = monsterMode;
+    const rx = myMon ? myMon.x : p.x;
+    const rz = myMon ? myMon.z : p.z;
     const slideIdx = p.slideIdx;
     const slideDef = SLIDES[slideIdx] ?? SLIDES[0];
 
@@ -1453,17 +1745,26 @@ export class GameView {
     this.fovKick *= Math.pow(0.02, dt);
     const targetFov = VIEW.BASE_FOV + this.fovKick;
     this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 8);
+    if (monsterMode && myMon) {
+      // v1.6：怪物玩家第三人称追尾肩后视角
+      this.thirdPersonCamera(myMon, yaw, pitch);
+    } else {
+      this.camera.position.set(p.x, eye, p.z);
+      this.camera.rotation.set(camPitch, camYaw, roll, 'YXZ');
+    }
     this.camera.updateProjectionMatrix();
-    this.camera.position.set(p.x, eye, p.z);
-    this.camera.rotation.set(camPitch, camYaw, roll, 'YXZ');
+    const eyeY = monsterMode ? this.camera.position.y : eye;
 
-    // 手电筒位置/朝向
+    // 手电筒位置/朝向（怪物玩家不携带手电）
     {
+      const showFlash = this.flashOn && !monsterMode;
+      this.flashlight.visible = showFlash;
+      this.flashSpill.visible = showFlash;
       const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
-      this.flashlight.position.set(p.x - fwd.x * 0.1, eye - 0.12, p.z - fwd.z * 0.1);
-      this.flashlight.target.position.set(p.x + fwd.x * 12, eye - 0.12 + fwd.y * 12, p.z + fwd.z * 12);
+      this.flashlight.position.set(rx - fwd.x * 0.1, eyeY - 0.12, rz - fwd.z * 0.1);
+      this.flashlight.target.position.set(rx + fwd.x * 12, eyeY - 0.12 + fwd.y * 12, rz + fwd.z * 12);
       this.flashlight.target.updateMatrixWorld();
-      this.flashSpill.position.set(p.x, eye - 0.05, p.z);
+      this.flashSpill.position.set(rx, eyeY - 0.05, rz);
     }
     // 焦散滚动
     this.causticsTex.offset.x = this.timeU.value * 0.012;
@@ -1542,7 +1843,7 @@ export class GameView {
       const u = Math.min(1, d.t / d.dur);
       mesh.position.set(
         d.sx + (d.tx - d.sx) * u,
-        eye - 0.3 + 1.6 * u * (1 - u),
+        eyeY - 0.3 + 1.6 * u * (1 - u),
         d.sz + (d.tz - d.sz) * u,
       );
       mesh.rotation.x += dt * 9;
@@ -1580,59 +1881,26 @@ export class GameView {
       if (l.t >= SURV.DECOY_RIPPLE_LIFE) this.lingering.splice(i, 1);
     }
 
-    // 怪物
+    // 怪物（v1.6：本地怪物玩家常显专用模型；其余怪物按 7.5m 渐显；其他玩家化身单独渲染）
     const mo = sim.monster;
-    const dist = Math.hypot(mo.x - p.x, mo.z - p.z);
-    const spawned = mo.state !== 'hidden';
-    const los = spawned ? hasLineOfSight(mo.x, mo.z, p.x, p.z) : false;
-    const visTarget = spawned && dist <= MONSTER_VIS ? 1 : 0;
-    this.monsterVis += (visTarget - this.monsterVis) * Math.min(1, dt * 6);
-    const fade = visTarget ? Math.min(1, Math.max(0, (MONSTER_VIS - dist) / 2.0)) : 0;
-    const show = spawned && this.monsterVis > 0.04;
-    const opacity = show ? Math.max(0.05, fade) * Math.min(1, this.monsterVis) : 0;
-    this.monsterMat.opacity = opacity;
-    this.monsterRoot.visible = opacity > 0.03;
-    if (spawned) {
-      const raw = rawLookupBase(mo.x, mo.z);
-      // v1.4：统一水域 → 怪物沉在水下只露头/背（root 压到水面下 1.94m）；干地照常
-      const targetY = raw?.kind === 'shallow' ? MONSTER_WATER_Y : DRY_Y;
-      this.monsterY += (targetY - this.monsterY) * Math.min(1, dt * 4);
-      let dy = Math.PI / 2 - mo.yaw - this.monsterYaw;
-      while (dy > Math.PI) dy -= Math.PI * 2;
-      while (dy < -Math.PI) dy += Math.PI * 2;
-      this.monsterYaw += dy * Math.min(1, dt * 9);
-      this.monsterRoot.position.set(mo.x, this.monsterY, mo.z);
-      this.monsterRoot.rotation.y = this.monsterYaw;
-      const moving = mo.isMoving;
-      this.monsterPhase += dt * (moving ? 5.5 : 2.0);
-      this.monsterRig.position.y = Math.sin(this.monsterPhase) * (moving ? 0.05 : 0.025);
-      let lean = 0.16;
-      let armSwing = 0;
-      let armRaise = 0;
-      if (mo.state === 'windup') {
-        lean = -0.18;
-        armRaise = 1.9 * (1 - mo.windupT / 0.35);
-      } else if (mo.state === 'dash') {
-        lean = 0.42;
-        armRaise = 1.25;
-      } else if (mo.state === 'recover') {
-        lean = 0.32;
-      } else if (mo.state === 'chase') {
-        lean = 0.22;
-        armSwing = moving ? 0.45 : 0.15;
-      } else if (mo.state === 'patrol' || mo.state === 'investigate') {
-        lean = 0.12;
-        armSwing = moving ? 0.26 : 0.05;
-      }
-      this.monsterRig.rotation.x = lean;
-      if (armRaise > 0) {
-        this.monsterArmL.rotation.x = -armRaise;
-        this.monsterArmR.rotation.x = -armRaise;
-      } else {
-        this.monsterArmL.rotation.x = Math.sin(this.monsterPhase) * armSwing;
-        this.monsterArmR.rotation.x = -Math.sin(this.monsterPhase) * armSwing;
-      }
+    if (myMon) {
+      // 本地玩家操控怪物（初始怪或次级怪）：专用 monsterRoot 常显（入场前 hidden）
+      this.monsterMat.opacity = 1;
+      this.monsterRoot.visible = myMon.state !== 'hidden';
+      if (myMon.state !== 'hidden') this.poseMonster(myMon, dt);
+    } else {
+      const dist = Math.hypot(mo.x - rx, mo.z - rz);
+      const spawned = mo.state !== 'hidden';
+      const visTarget = spawned && dist <= MONSTER_VIS ? 1 : 0;
+      this.monsterVis += (visTarget - this.monsterVis) * Math.min(1, dt * 6);
+      const fade = visTarget ? Math.min(1, Math.max(0, (MONSTER_VIS - dist) / 2.0)) : 0;
+      const show = spawned && this.monsterVis > 0.04;
+      const opacity = show ? Math.max(0.05, fade) * Math.min(1, this.monsterVis) : 0;
+      this.monsterMat.opacity = opacity;
+      this.monsterRoot.visible = opacity > 0.03;
+      if (spawned) this.poseMonster(mo, dt);
     }
+    this.updateAvatars(sim, dt, rx, rz, monsterMode, myMon, p.pid);
 
     // 闸门
     const gateTargetY = sim.gate.opened ? 3.1 : 0;
@@ -1640,7 +1908,7 @@ export class GameView {
     this.gateBars.position.y = this.gateY;
     if (sim.gate.opened) {
       this.consoleScreenMat.color.setHex(0x8bff9e);
-    } else if (p.keyCount >= 3) {
+    } else if ((sim.multiplayer ? sim.teamKeys : p.keyCount) >= 3) {
       this.consoleScreenMat.color.setHex(sim.gate.holding ? 0xd8fff7 : 0x7fe0cf);
     } else {
       this.consoleScreenMat.color.setHex(0xffb85c);
@@ -1655,7 +1923,7 @@ export class GameView {
     }
     {
       const order = this.lampSpots
-        .map((s, i) => ({ i, d: (s.x - p.x) * (s.x - p.x) + (s.z - p.z) * (s.z - p.z) }))
+        .map((s, i) => ({ i, d: (s.x - rx) * (s.x - rx) + (s.z - rz) * (s.z - rz) }))
         .sort((a, b) => a.d - b.d)
         .slice(0, 4);
       for (let i = 0; i < this.pointLights.length; i++) {
@@ -1669,7 +1937,8 @@ export class GameView {
       }
     }
 
-    // 玩家手臂 viewmodel
+    // 玩家手臂 viewmodel（怪物玩家隐藏）
+    this.armRig.visible = !monsterMode;
     this.throwAnim = Math.max(0, this.throwAnim - dt * 3.4);
     const wantDrop = p.mode === 'caught' || (sim.status !== 'playing' && sim.status !== 'escaped') ? 1 : 0;
     this.catchDrop += (wantDrop - this.catchDrop) * Math.min(1, dt * 5);

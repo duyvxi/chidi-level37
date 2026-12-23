@@ -164,6 +164,12 @@ export interface InputState {
   throwDirX: number; // 投掷方向（镜头前向）
   throwDirZ: number;
   interactHeld: boolean; // 靠近闸门时按住开门
+  /** v1.6 联机/怪物玩家：镜头朝向（用于角色朝向与扑抓方向） */
+  aimYaw?: number;
+  /** v1.6 怪物玩家：扑抓 / 普攻 / 声呐 边沿请求 */
+  pounceRequested?: boolean;
+  meleeRequested?: boolean;
+  sonarRequested?: boolean;
 }
 
 export function emptyInput(): InputState {
@@ -232,4 +238,9 @@ export interface SimEvent {
   /** 供渲染/音频使用的附加参数（sonar：1=命中，0=空放） */
   value?: number;
   life?: number;
+  /** v1.6 联机：事件归属玩家 / 目标玩家（undefined 表示全体） */
+  pid?: number;
+  targetPid?: number;
+  /** v1.6 联机/怪物：事件扩展数据（如暴露方向、感染提示） */
+  data?: Record<string, unknown>;
 }

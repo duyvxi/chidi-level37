@@ -205,6 +205,8 @@ export interface MonsterState {
   sonarCd: number;
   /** 声呐命中后「精确轮廓」剩余显示时间（秒），期间无视视线持续锁定逃生者 */
   revealT: number;
+  /** v1.5 普攻冷却（唯一造成伤害的攻击） */
+  meleeCd: number;
 }
 
 export interface GateState {
@@ -389,6 +391,7 @@ export class Simulation {
       moveNoiseT: 0,
       sonarCd: 0,
       revealT: 0,
+      meleeCd: 0,
     };
   }
 
@@ -1178,6 +1181,7 @@ export class Simulation {
     m.moveNoiseT = 0;
     m.sonarCd = 0;
     m.revealT = 0;
+    m.meleeCd = 0;
     m.invX = m.x;
     m.invZ = m.z;
   }
@@ -1193,6 +1197,7 @@ export class Simulation {
     m.cooldown = 0;
     m.sonarCd = 0;
     m.revealT = 0;
+    m.meleeCd = 0;
     m.path = [];
     m.pathI = 0;
     m.repathT = 0;
@@ -1256,11 +1261,9 @@ export class Simulation {
     }
   }
 
-  private monsterSpeedAt(x: number, z: number): number {
-    const raw = rawLookupBase(x, z);
-    if (!raw) return MONSTER.DRY_SPEED;
-    if (raw.kind === 'shallow') return MONSTER.SHALLOW_SPEED;
-    return MONSTER.DRY_SPEED;
+  /** v1.5：怪物只在水网格内活动，只有水中速度 8.4（无干地速度） */
+  private monsterSpeedAt(_x: number, _z: number): number {
+    return MONSTER.SHALLOW_SPEED;
   }
 
   /** 跟随路径；返回是否已到达终点 */
@@ -1352,9 +1355,10 @@ export class Simulation {
     }
     if (!this.awakeAnnounced && this.elapsed >= ROUND.MONSTER_FREE_ATTACK_AT) {
       this.awakeAnnounced = true;
-      this.emitEvent({ type: 'monsterAwake', text: '它醒了……现在会扑抓了' });
+      this.emitEvent({ type: 'monsterAwake', text: '它醒了……现在会扑抓与普攻了' });
     }
     m.cooldown = Math.max(0, m.cooldown - dt);
+    m.meleeCd = Math.max(0, m.meleeCd - dt);
     m.sonarCd = Math.max(0, m.sonarCd - dt);
     if (m.revealT > 0) m.revealT = Math.max(0, m.revealT - dt);
     m.isMoving = false;
@@ -1385,9 +1389,15 @@ export class Simulation {
       if (
         this.status === 'playing' &&
         p.mode !== 'caught' &&
+        p.y <= MONSTER.MELEE_MAX_Y && // 3m 高台上方不会被水面扑抓
         Math.hypot(p.x - m.x, p.z - m.z) <= MONSTER.POUNCE_HIT_RADIUS
       ) {
-        this.handleCaught();
+        // v1.5（Q34-B）：扑抓命中只拉近身位，不造成伤害；普攻才是唯一伤害来源
+        this.pouncePull();
+        m.dashT = 0;
+        m.state = 'recover';
+        m.recoverT = MONSTER.POUNCE_MISS_RECOVER;
+        this.emitEvent({ type: 'pull', x: p.x, z: p.z, text: '被它拽进水里了！快游开上岸（它下次普攻才会抓人）' });
         return;
       }
       if (m.dashT <= 0) {
@@ -1403,8 +1413,16 @@ export class Simulation {
       m.recoverT -= dt;
       if (m.recoverT <= 0) {
         m.cooldown = MONSTER.POUNCE_CD;
-        if (this.monsterCanSee()) this.monsterChaseTo(this.player.x, this.player.z);
-        else {
+        if (this.monsterCanSee()) {
+          // v1.5 修复：recover 中调用 monsterChaseTo 会被自身状态守卫挡掉 → 显式转入 chase
+          m.state = 'chase';
+          m.lastKnownX = this.player.x;
+          m.lastKnownZ = this.player.z;
+          m.lostT = 0;
+          m.path = [];
+          m.pathI = 0;
+          m.repathT = 0;
+        } else {
           m.state = 'patrol';
           m.dwellT = 0;
           m.path = [];
@@ -1501,10 +1519,24 @@ export class Simulation {
       this.ensurePathTo(m.lastKnownX, m.lastKnownZ, 0.5);
       this.followPath(dt);
 
-      // 扑抓判定
+      // 普攻判定（v1.5：唯一造成伤害的攻击；水边 2.6m 内够到岸上/平台上、3m 高台不可及）
       const dx = p.x - m.x;
       const dz = p.z - m.z;
       const dist = Math.hypot(dx, dz);
+      if (
+        this.elapsed >= ROUND.MONSTER_FREE_ATTACK_AT &&
+        m.meleeCd <= 0 &&
+        dist <= MONSTER.MELEE_RANGE &&
+        p.y <= MONSTER.MELEE_MAX_Y &&
+        p.mode !== 'caught'
+      ) {
+        m.meleeCd = MONSTER.MELEE_CD;
+        this.emitEvent({ type: 'melee', x: m.x, z: m.z });
+        this.handleCaught();
+        return;
+      }
+
+      // 扑抓判定（只拉近身位，不造成伤害）
       if (
         this.elapsed >= ROUND.MONSTER_FREE_ATTACK_AT &&
         m.cooldown <= 0 &&
@@ -1523,6 +1555,50 @@ export class Simulation {
         }
       }
     }
+  }
+
+  /**
+   * v1.5：扑抓命中只拉近身位（不造成伤害）。
+   * 把逃生者沿连线拉到距怪物 MONSTER.PULL_DIST 的最近可站水面（通常直接落水），
+   * 并给一段普攻宽限（PULL_GRACE）作为逃生者挣脱窗口。
+   */
+  private pouncePull(): void {
+    const m = this.monster;
+    const p = this.player;
+    const dx = p.x - m.x;
+    const dz = p.z - m.z;
+    const d = Math.hypot(dx, dz);
+    const ux = d > 1e-6 ? dx / d : 1;
+    const uz = d > 1e-6 ? dz / d : 0;
+    if (d > MONSTER.PULL_DIST + 1e-6) {
+      let tx = p.x;
+      let tz = p.z;
+      let found = false;
+      for (let r = MONSTER.PULL_DIST; r <= d + 1e-6; r += 0.25) {
+        const rr = Math.min(r, d);
+        const cx = m.x + ux * rr;
+        const cz = m.z + uz * rr;
+        if (monsterPassable(cx, cz)) {
+          tx = cx;
+          tz = cz;
+          found = true;
+          break;
+        }
+      }
+      if (found) {
+        p.x = tx;
+        p.z = tz;
+        p.vx = 0;
+        p.vz = 0;
+        p.vy = 0;
+        p.y = WATER_LEVEL;
+        p.grounded = false; // 被拽入水 → 踩水阻沉到池底
+        this.support = this.lookupSurface(p.x, p.z, p.y);
+        this.syncSurfaceFields();
+        this.emitNoise('splash', p.x, p.z, SURV.RIPPLE_SPLASH, 'splash', 'splash');
+      }
+    }
+    m.meleeCd = Math.max(m.meleeCd, MONSTER.PULL_GRACE);
   }
 
   private handleCaught(): void {
@@ -1647,6 +1723,11 @@ export class Simulation {
     m.yaw = 0;
     m.sonarCd = 0;
     m.revealT = 0;
+    m.meleeCd = 0;
+    m.lastKnownX = x;
+    m.lastKnownZ = z;
+    m.invX = x;
+    m.invZ = z;
   }
 
   getResult() {

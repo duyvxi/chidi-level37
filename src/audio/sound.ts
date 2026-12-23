@@ -1,23 +1,43 @@
 /**
- * 合成音频（无外部素材、无 BGM）：水泵低鸣 + 空间底噪 + 滴水 + 瓷砖脚步/踩水/落水 +
- * 怪物的拖水声与低频水压 + 声呐/拾取/闸门泄水 + 被扑抓时一次“水下爆音”跳吓。
- * 全部 WebAudio 现场合成；首次用户手势后 init()。
+ * 音频（v1.5）：全部水声改用 BigSoundBank CC0 真实录音（public/audio/*.mp3，裁剪压缩，约 200KB）；
+ * 泵机低鸣 / 空间底噪 / 喘息 / 声呐 ping / 拾取 / 闸门低频 / 被抓爆音等非水声仍为 WebAudio 现场合成。
+ * 素材来源：BigSoundBank（https://bigsoundbank.com），作者 Joseph SARDIN，CC0 公共领域。
+ * 首次用户手势后 init()；素材异步加载，未就绪时水声回退为合成兜底。
  */
 import type { Simulation } from '../sim/sim';
 import { MONSTER, SURV } from '../sim/config';
 import type { SimEvent } from '../sim/config';
-import { rawLookup } from '../sim/world';
+import { rawLookupBase } from '../sim/world';
+
+const AUDIO_FILES = {
+  step1: 'water-step-1.mp3',
+  step2: 'water-step-2.mp3',
+  splashSmall: 'splash-small.mp3',
+  splashBig: 'splash-big.mp3',
+  surge: 'surge.mp3',
+  drip: 'drip.mp3',
+  wade: 'wade-loop.mp3',
+  slide: 'slide-loop.mp3',
+  gate: 'gate-loop.mp3',
+  drag: 'drag-loop.mp3',
+} as const;
+
+type SampleName = keyof typeof AUDIO_FILES;
+type LoopName = 'wade' | 'slide' | 'gate' | 'drag';
+
+interface LoopNode {
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+}
 
 export class SoundManager {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private noiseBuf!: AudioBuffer;
-  private waterGain!: GainNode;
-  private slideGain!: GainNode;
-  private gateGain!: GainNode;
-  private dragGain!: GainNode;
   private subGain!: GainNode;
   private breathGain!: GainNode;
+  private samples: Partial<Record<SampleName, AudioBuffer>> = {};
+  private loops: Partial<Record<LoopName, LoopNode>> = {};
   private dripT = 1.4;
   private muted = false;
   private failed = false;
@@ -54,7 +74,7 @@ export class SoundManager {
       master.connect(comp);
       this.master = master;
 
-      // 2s 白噪声缓冲
+      // 2s 白噪声缓冲（非水声底噪/脚步/合成兜底用）
       const len = Math.floor(ctx.sampleRate * 2);
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = buf.getChannelData(0);
@@ -68,12 +88,7 @@ export class SoundManager {
       // 空场底噪
       this.noiseLoop('lowpass', 220, 0.5, 0.13);
       this.noiseLoop('bandpass', 680, 0.6, 0.012);
-
-      // 受控循环声源
-      this.waterGain = this.noiseLoop('bandpass', 760, 0.85, 0);
-      this.slideGain = this.noiseLoop('bandpass', 1280, 0.6, 0);
-      this.gateGain = this.noiseLoop('lowpass', 430, 0.7, 0);
-      this.dragGain = this.noiseLoop('bandpass', 195, 0.8, 0);
+      // 喘息（非水声，保留合成）
       this.breathGain = this.noiseLoop('bandpass', 880, 0.5, 0);
       // 低频水压 drone（怪物靠近）
       const sub = ctx.createOscillator();
@@ -85,6 +100,9 @@ export class SoundManager {
       sg.connect(master);
       sub.start();
       this.subGain = sg;
+
+      // v1.5：异步加载真实水声录音（public/audio/，相对路径兼容 GitHub Pages 子路径）
+      void this.loadSamples();
     } catch {
       this.failed = true;
       this.ctx = null;
@@ -97,6 +115,67 @@ export class SoundManager {
       this.master.gain.setTargetAtTime(this.muted ? 0 : 0.62, this.ctx.currentTime, 0.04);
     }
     return this.muted;
+  }
+
+  // ───────── 真实水声素材加载与播放 ─────────
+  private async loadSamples(): Promise<void> {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const entries = Object.entries(AUDIO_FILES) as [SampleName, string][];
+    await Promise.all(
+      entries.map(async ([name, file]) => {
+        try {
+          const res = await fetch(`audio/${file}`);
+          if (!res.ok) return;
+          const arr = await res.arrayBuffer();
+          const buf = await new Promise<AudioBuffer>((resolve, reject) => {
+            ctx.decodeAudioData(arr, resolve, (e) => reject(e));
+          });
+          this.samples[name] = buf;
+        } catch {
+          /* 素材缺失/解码失败 → 该水声回退为合成兜底 */
+        }
+      }),
+    );
+  }
+
+  /** 播放一次真实录音；素材未就绪/静音时返回 false（调用方可回退合成） */
+  private playSample(name: SampleName, gain: number, rate = 1, delay = 0): boolean {
+    const ctx = this.ctx;
+    if (!ctx || this.muted) return false;
+    const buf = this.samples[name];
+    if (!buf) return false;
+    const t = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = Math.max(0.5, Math.min(2, rate));
+    const g = ctx.createGain();
+    g.gain.value = Math.max(0.0001, gain);
+    src.connect(g);
+    g.connect(this.master);
+    src.start(t);
+    return true;
+  }
+
+  /** 延迟创建循环水声节点（素材加载完成后在 update 里自动起播） */
+  private ensureLoop(name: LoopName): GainNode | null {
+    const ctx = this.ctx;
+    const buf = this.samples[name];
+    if (!ctx || !buf) return null;
+    let l = this.loops[name];
+    if (!l) {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      src.connect(g);
+      g.connect(this.master);
+      src.start(ctx.currentTime, Math.random() * buf.duration);
+      l = { src, gain: g };
+      this.loops[name] = l;
+    }
+    return l.gain;
   }
 
   private drone(freq: number, type: OscillatorType, gain: number): void {
@@ -141,7 +220,7 @@ export class SoundManager {
     param.setTargetAtTime(v, t, tc);
   }
 
-  // ───────── 基础合成原语 ─────────
+  // ───────── 基础合成原语（非水声） ─────────
   private burst(dur: number, o: { type: BiquadFilterType; f0: number; f1?: number; q?: number; gain: number; attack?: number; delay?: number; pan?: number }): void {
     const ctx = this.ctx;
     if (!ctx || this.muted) return;
@@ -195,12 +274,13 @@ export class SoundManager {
       case 'ripple':
         if (ev.source === 'water') this.waterStep();
         else if (ev.source === 'collapse') {
+          // 塌陷方砖：碎石闷响（合成）+ 落水（真实录音）
           this.burst(0.22, { type: 'lowpass', f0: 420, f1: 160, gain: 0.22 });
           this.waterStep();
         }
         break;
       case 'sonar': {
-        // v1.4：怪物的主动声呐 → 一声水下发闷的短促 ping + 回声（逃生者侧唯一提示，无发光）
+        // 怪物的主动声呐 → 一声水下发闷的短促 ping + 回声（合成；逃生者侧唯一提示，无发光）
         this.burst(0.3, { type: 'lowpass', f0: 640, f1: 220, gain: 0.075, attack: 0.008 });
         this.tone(392, 330, 0.32, 'sine', 0.052);
         this.tone(392, 330, 0.26, 'sine', 0.024, 0.2);
@@ -233,10 +313,22 @@ export class SoundManager {
         this.burst(0.36, { type: 'bandpass', f0: 260, f1: 1500, q: 1.1, gain: 0.1, attack: 0.28 });
         break;
       case 'pounceDash':
-        this.burst(0.3, { type: 'lowpass', f0: 900, f1: 1700, gain: 0.13, attack: 0.03 });
+        // 扑抓冲刺的水流冲击（真实录音）+ 低频冲击（合成）
+        this.surge(0.7);
+        this.tone(150, 46, 0.26, 'sine', 0.2);
         break;
       case 'pounceMiss':
-        this.splash(false, 0.55);
+        this.splash(true, 0.62);
+        break;
+      case 'pull':
+        // v1.5：扑抓命中只把玩家拉进水里（不造成伤害）→ 拽拽水声 + 闷响
+        this.surge(0.6);
+        this.tone(140, 52, 0.24, 'sine', 0.18);
+        break;
+      case 'melee':
+        // v1.5：普攻命中（唯一伤害来源）→ 重水砸击 + 低频重击；随后 caught 事件播抓取演出
+        this.splash(true, 0.95);
+        this.tone(120, 36, 0.45, 'sine', 0.3);
         break;
       case 'caught':
         this.caughtThump();
@@ -246,12 +338,15 @@ export class SoundManager {
         this.burst(0.5, { type: 'lowpass', f0: 420, f1: 180, gain: 0.07, attack: 0.15 });
         break;
       case 'gateOpen':
-        this.burst(0.75, { type: 'lowpass', f0: 240, f1: 1600, gain: 0.24, attack: 0.04 });
+        if (!this.playSample('gate', 0.85)) {
+          this.burst(0.75, { type: 'lowpass', f0: 240, f1: 1600, gain: 0.24, attack: 0.04 });
+        }
         this.tone(62, 38, 0.8, 'sine', 0.16);
         break;
       case 'monsterEnter':
         this.burst(2.0, { type: 'lowpass', f0: 150, f1: 260, gain: 0.18, attack: 0.9 });
         this.tone(44, 34, 1.6, 'sine', 0.11);
+        this.playSample('drag', 0.32, 0.78);
         break;
       case 'monsterAwake':
         this.tone(58, 36, 1.1, 'sawtooth', 0.055);
@@ -287,38 +382,41 @@ export class SoundManager {
     this.tone(run ? 92 : 105, 62, 0.06, 'sine', run ? 0.04 : 0.024);
   }
 
+  /** 踩水脚步：两段真实小水花录音随机切换 + 随机音高 */
   private waterStep(): void {
-    const ctx = this.ctx;
-    if (!ctx) return;
-    this.burst(0.15, {
-      type: 'bandpass',
-      f0: 560,
-      f1: 340,
-      q: 0.9,
-      gain: 0.062, // v1.4 统一 0.9m 水深：介于旧浅/深之间
-      attack: 0.01,
-    });
-    // 小气泡
-    this.tone(190, 120, 0.09, 'sine', 0.028);
+    const ok =
+      Math.random() < 0.5
+        ? this.playSample('step1', 0.62 + Math.random() * 0.16, 0.92 + Math.random() * 0.16)
+        : this.playSample('step2', 0.62 + Math.random() * 0.16, 0.92 + Math.random() * 0.16);
+    if (!ok) {
+      // 兜底：素材未就绪时的合成踩水声
+      this.burst(0.15, { type: 'bandpass', f0: 560, f1: 340, q: 0.9, gain: 0.062, attack: 0.01 });
+      this.tone(190, 120, 0.09, 'sine', 0.028);
+    }
   }
 
+  /** 落水/水花：真实录音（big 走大水花，否则小水花） */
   private splash(big: boolean, k = 1): void {
-    this.burst(big ? 0.55 : 0.34, {
-      type: 'lowpass',
-      f0: big ? 1300 : 1000,
-      f1: 280,
-      gain: (big ? 0.3 : 0.2) * k,
-      attack: 0.012,
-    });
-    this.burst(big ? 0.4 : 0.24, {
-      type: 'bandpass',
-      f0: 520,
-      f1: 260,
-      q: 0.7,
-      gain: (big ? 0.13 : 0.085) * k,
-      delay: 0.05,
-    });
-    this.tone(big ? 170 : 200, 62, big ? 0.32 : 0.2, 'sine', (big ? 0.09 : 0.06) * k);
+    const ok = big
+      ? this.playSample('splashBig', 0.82 * k, 0.94 + Math.random() * 0.12)
+      : this.playSample('splashSmall', 0.74 * k, 0.94 + Math.random() * 0.12);
+    if (!ok) {
+      this.burst(big ? 0.55 : 0.34, {
+        type: 'lowpass',
+        f0: big ? 1300 : 1000,
+        f1: 280,
+        gain: (big ? 0.3 : 0.2) * k,
+        attack: 0.012,
+      });
+      this.tone(big ? 170 : 200, 62, big ? 0.32 : 0.2, 'sine', (big ? 0.09 : 0.06) * k);
+    }
+  }
+
+  /** 水流涌动（怪物扑抓/拉拽/滑行冲击） */
+  private surge(gain: number): void {
+    if (!this.playSample('surge', gain, 0.94 + Math.random() * 0.12)) {
+      this.burst(0.3, { type: 'lowpass', f0: 900, f1: 1700, gain: 0.19 * gain, attack: 0.03 });
+    }
   }
 
   private caughtThump(): void {
@@ -330,11 +428,7 @@ export class SoundManager {
   }
 
   private drip(): void {
-    const ctx = this.ctx;
-    if (!ctx || this.muted) return;
-    const f = 900 + Math.random() * 1000;
-    const g = 0.03 + Math.random() * 0.035;
-    this.tone(f, f * 0.58, 0.09 + Math.random() * 0.05, 'sine', g);
+    this.playSample('drip', 0.5 + Math.random() * 0.25, 0.82 + Math.random() * 0.5);
   }
 
   // ───────── 每帧环境混合 ─────────
@@ -346,44 +440,48 @@ export class SoundManager {
     const p = sim.player;
     const playing = sim.status === 'playing';
 
+    // 涉水/滑行循环（真实录音）
     const speed = Math.hypot(p.vx, p.vz);
-    let wg = 0;
-    let sl = 0;
-    if (playing && p.mode === 'slide') sl = 0.34;
-    else if (playing && p.grounded && speed > 0.3) {
-      if (p.surface === 'shallow') wg = 0.16;
-    }
-    this.ramp(this.waterGain.gain, this.muted ? 0 : wg, t, 0.12);
-    this.ramp(this.slideGain.gain, this.muted ? 0 : sl, t, 0.08);
+    let wadeT = 0;
+    let slideT = 0;
+    if (playing && p.mode === 'slide') slideT = 0.8;
+    else if (playing && p.grounded && speed > 0.3 && p.surface === 'shallow') wadeT = 0.38;
+    const wade = this.ensureLoop('wade');
+    if (wade) this.ramp(wade.gain, this.muted ? 0 : wadeT, t, 0.12);
+    const slide = this.ensureLoop('slide');
+    if (slide) this.ramp(slide.gain, this.muted ? 0 : slideT, t, 0.08);
 
+    // 闸门泄水循环
     const gateOn = playing && sim.gate.holding && !sim.gate.opened;
-    this.ramp(this.gateGain.gain, this.muted ? 0 : gateOn ? 0.3 : 0, t, 0.06);
+    const gate = this.ensureLoop('gate');
+    if (gate) this.ramp(gate.gain, this.muted ? 0 : gateOn ? 0.42 : 0, t, 0.06);
 
-    // 怪物拖水声 + 低频水压（仅 DRAG_SOUND_RANGE 内且正在水中移动）
-    let dg = 0;
+    // 怪物拖水声 + 低频水压（仅 DRAG_SOUND_RANGE 内、且怪物在水中移动）
+    let dgT = 0;
     let sub = 0;
     const m = sim.monster;
     if (playing && m.state !== 'hidden' && p.mode !== 'caught') {
       const dist = Math.hypot(m.x - p.x, m.z - p.z);
-      const raw = rawLookup(m.x, m.z);
+      const raw = rawLookupBase(m.x, m.z);
       const water = !!raw && raw.kind === 'shallow';
       if (dist <= MONSTER.DRAG_SOUND_RANGE && m.isMoving && water) {
         const k = 1 - dist / MONSTER.DRAG_SOUND_RANGE;
-        dg = 0.05 + 0.38 * k * k;
+        dgT = 0.12 + 0.7 * k * k;
         sub = 0.07 + 0.16 * k;
       }
     }
-    this.ramp(this.dragGain.gain, this.muted ? 0 : dg, t, 0.12);
+    const drag = this.ensureLoop('drag');
+    if (drag) this.ramp(drag.gain, this.muted ? 0 : dgT, t, 0.12);
     this.ramp(this.subGain.gain, this.muted ? 0 : sub, t, 0.22);
 
-    // 体力低 → 喘息
+    // 体力低 → 喘息（合成）
     let bg = 0;
     if (playing && p.mode === 'normal' && (p.stamina < 25 || p.exhausted)) {
       bg = 0.075 + 0.05 * (0.5 + 0.5 * Math.sin(t * 3.4));
     }
     this.ramp(this.breathGain.gain, this.muted ? 0 : bg, t, 0.25);
 
-    // 随机滴水
+    // 随机滴水（真实录音）
     this.dripT -= dt;
     if (this.dripT <= 0) {
       this.dripT = 1.5 + Math.random() * 2.6;

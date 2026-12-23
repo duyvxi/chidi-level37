@@ -3,6 +3,7 @@ import { Simulation } from '../src/sim/sim';
 import { emptyInput, type InputState, SURV, ROUND, MONSTER, OBJECTS } from '../src/sim/config';
 import {
   CHECKPOINTS,
+  rawLookupBase,
   GATE,
   SLIDES,
   slidePointAt,
@@ -185,8 +186,9 @@ describe('逃生者移动 / 体力 / 跳跃 / 湿滑（v1.4 三档速度 + 跳�
 
   it('湿滑地砖：高速急停滑行约 2.4m，且整体为湿区', () => {
     const sim = mk();
-    sim.debugPlace(55.6, 14); // A2 出口湿滑带 55.0–61.0
+    sim.debugPlace(55.6, 8); // A2 出口湿滑带北段（v1.5 水道 CH_A2_A3 占 z10–20，湿滑带只余干岸）
     expect(sim.player.wet).toBe(true);
+    expect(sim.player.surface).toBe('dry');
     sim.player.vx = SURV.RUN_SPEED;
     sim.player.vz = 0;
     const x0 = sim.player.x;
@@ -224,7 +226,8 @@ describe('逃生者移动 / 体力 / 跳跃 / 湿滑（v1.4 三档速度 + 跳�
 
   it('岸台走下水：自由落体 → 落水 14m 水花 + 水阻（下沉限速）→ 踩池底；水面不承重', () => {
     const sim = mk();
-    sim.debugPlace(238.5, 20.5); // B1e 岸台东缘 x=239.6
+    sim.debugPlace(18.5, 14); // A1 更衣室东缘 x=20 → v1.5 CH_start 宽水道（A1 保持干地）
+    expect(sim.player.surface).toBe('dry');
     sim.events.length = 0;
     run(sim, 1.6, { dirX: 1, dirZ: 0 });
     expect(sim.player.surface).toBe('shallow');
@@ -616,8 +619,9 @@ describe('单人 AI 怪物 / 感知 / 声呐 / 扑抓 / 检查点', () => {
     run(sim, 0.25);
     expect(sim.monster.state).not.toBe('hidden');
     expect(ev(sim, 'monsterEnter').length).toBe(1);
-    near(sim.monster.x, 241.6, 0.6);
-    near(sim.monster.z, 29.2, 0.6);
+    near(sim.monster.x, 33.0, 0.6); // v1.5：出生在地图起点旁水域 A2 西端
+    near(sim.monster.z, 14.0, 0.6);
+    expect(rawLookupBase(sim.monster.x, sim.monster.z)!.kind).toBe('shallow');
   });
 
   it('怪物视野只有 2.5m：2m 可见、3.5m 不可见', () => {
@@ -642,9 +646,10 @@ describe('单人 AI 怪物 / 感知 / 声呐 / 扑抓 / 检查点', () => {
     // 干地步行脚步 9m：只调查
     const sim2 = mk();
     sim2.elapsed = 20;
-    sim2.debugSetMonster(14, 14, 'patrol');
-    sim2.debugPlace(6, 14);
-    run(sim2, 0.6, { dirX: 1 }); // A1 干地步行
+    sim2.debugSetMonster(21, 14, 'patrol'); // v1.5：怪物只在水中（CH_start 水道西端）
+    sim2.monster.sonarCd = 30; // 屏蔽驻留声呐，纯测干地脚步
+    sim2.debugPlace(13, 13);
+    run(sim2, 0.6, { dirX: 1 }); // A1 干地步行（9m 弱脚步）
     expect(sim2.monster.state).toBe('investigate');
   });
 
@@ -702,7 +707,7 @@ describe('单人 AI 怪物 / 感知 / 声呐 / 扑抓 / 检查点', () => {
     expect(sim2.monster.state).toBe('patrol');
   });
 
-  it('视野内（≤2.5m）追击并扑抓命中 → 抓取 → 回检查点（钥匙保留、诱饵补满、计时不重置）', () => {
+  it('扑抓命中只拉近身位（不造成伤害）→ 宽限后普攻命中才抓取 → 回检查点（钥匙保留、诱饵补满、计时不重置）', () => {
     const sim = mk({ keyIds: [1, 3, 5] });
     sim.debugPlace(6.4, 8.4);
     sim.update(DT, emptyInput());
@@ -715,16 +720,33 @@ describe('单人 AI 怪物 / 感知 / 声呐 / 扑抓 / 检查点', () => {
     run(sim, 0.15); // 仍 <30s，不能进入 windup
     expect(sim.monster.state).toBe('chase');
     expect(ev(sim, 'windup').length).toBe(0);
-    run(sim, 0.85); // 过 30s 后：windup 0.35 + dash → 命中 → caught
+    run(sim, 0.85); // 过 30s 后：windup 0.35 + dash → 命中 → 只拉近身位
     expect(ev(sim, 'windup').length).toBe(1);
     expect(ev(sim, 'pounceDash').length).toBe(1);
+    expect(ev(sim, 'pull').length).toBe(1);
+    expect(ev(sim, 'caught').length).toBe(0);
+    expect(ev(sim, 'melee').length).toBe(0);
+    expect(sim.player.mode).toBe('normal');
+    expect(sim.player.caughtCount).toBe(0);
+    // 被拉近到怪物 1.6m 附近，且落水
+    const dPull = Math.hypot(sim.player.x - sim.monster.x, sim.player.z - sim.monster.z);
+    expect(dPull).toBeLessThan(2.0);
+    expect(sim.player.x).toBeLessThan(251.0);
+    expect(sim.monster.state).toBe('recover');
+    expect(rawLookupBase(sim.player.x, sim.player.z)!.kind).toBe('shallow');
+
+    // 普攻冷却宽限结束后：贴身普攻 → 抓取（唯一伤害来源）
+    let guard = 0;
+    while (!sim.player.caughtCount && guard++ < 400) sim.update(DT, emptyInput());
+    expect(guard).toBeLessThan(400);
+    expect(ev(sim, 'melee').length).toBe(1);
     expect(ev(sim, 'caught').length).toBe(1);
     expect(sim.player.mode).toBe('caught');
     expect(sim.player.caughtCount).toBe(1);
     expect(sim.player.keyCount).toBe(1);
     expect(sim.player.decoys).toBe(0);
-    near(sim.monster.x, 241.6, 0.7);
-    near(sim.monster.z, 29.2, 0.7);
+    near(sim.monster.x, 33.0, 0.7); // 抓取后怪物回到起点旁出生水域
+    near(sim.monster.z, 14.0, 0.7);
     expect(sim.monster.state).toBe('patrol');
 
     const tBefore = sim.timeLeft;
@@ -739,6 +761,41 @@ describe('单人 AI 怪物 / 感知 / 声呐 / 扑抓 / 检查点', () => {
     expect(sim.player.spawnSeq).toBe(1);
     expect(tBefore - sim.timeLeft).toBeGreaterThan(1.6);
     expect(sim.player.caughtCount).toBe(1);
+  });
+
+  it('v1.5：怪物只能待在水里（无法上岸）；3m 高台上方不受扑抓/普攻', () => {
+    const sim = mk();
+    sim.elapsed = 20; // 未到 0:30，先测移动不越界
+    sim.debugSetMonster(241.0, 11.0, 'chase'); // B1 水中，岸台 B1e-N 在 x 234–239.6, z 10–13
+    sim.debugPlace(238.8, 11.0); // 玩家站在岸台上（2.2m ≤ 2.5m 可见）
+    expect(sim.monsterCanSee()).toBe(true);
+    let guard = 0;
+    while (guard++ < 240) {
+      sim.update(DT, emptyInput());
+      expect(rawLookupBase(sim.monster.x, sim.monster.z)!.kind).toBe('shallow');
+      expect(sim.monster.x).toBeGreaterThan(239.6); // 不上岸
+    }
+    expect(sim.player.caughtCount).toBe(0);
+
+    // 3m 高台：怪物贴水，玩家在 B4 高台顶（y=3）→ 既不会被扑抓也不会被普攻
+    const sim2 = mk();
+    sim2.elapsed = 30.2;
+    sim2.debugSetMonster(419.5, 15.4, 'chase'); // B4 池水（高台西侧水面，dist 1.3m）
+    sim2.debugPlace(420.8, 15.4); // B4 高台顶 y=3（高台西缘 x=420.1475）
+    expect(sim2.player.y).toBe(3);
+    expect(rawLookupBase(419.5, 15.4)!.kind).toBe('shallow');
+    const hp = { x: sim2.player.x, z: sim2.player.z };
+    let caught = false;
+    for (let i = 0; i < 240; i++) {
+      sim2.update(DT, emptyInput());
+      if (sim2.player.caughtCount > 0) caught = true;
+      // 玩家钉在高台上（不移动）
+      sim2.player.x = hp.x;
+      sim2.player.z = hp.z;
+    }
+    expect(caught).toBe(false);
+    expect(sim2.events.some((e) => e.type === 'pull')).toBe(false);
+    expect(sim2.events.some((e) => e.type === 'melee')).toBe(false);
   });
 
   it('空扑：硬直 1.2s，冷却 5s 自硬直结束起算', () => {
@@ -796,12 +853,13 @@ describe('单人 AI 怪物 / 感知 / 声呐 / 扑抓 / 检查点', () => {
 
   it('检查点 1 / 2 触发记录，之后被抓回到最新检查点', () => {
     const sim = mk();
-    sim.debugPlace(21.2, 14.0);
+    sim.debugPlace(19.0, 14.0); // v1.5：CP1 移到 A1 东缘干地（原 21.2 已在 CH_start 水道内）
     run(sim, 0.05);
     expect(sim.player.checkpoint).toBe(1);
-    sim.debugPlace(237.0, 18.0);
+    sim.debugPlace(238.6, 23.4); // v1.5：CP2 移到水道南侧残余岸台 B1e-S
     run(sim, 0.05);
     expect(sim.player.checkpoint).toBe(2);
+    expect(rawLookup(238.6, 23.4)!.kind).toBe('dry');
     expect(ev(sim, 'checkpoint').map((e) => e.value)).toEqual([1, 2]);
     // 手工构造被抓：在 CP2 附近，怪物贴身（≤2.5m 视野）
     sim.elapsed = 30.2;
@@ -932,8 +990,8 @@ describe('数值边界核对（改版 v1.4：真实水体 / 三档移速 / 跳 1
     expect(SURV.DECOY_MAX).toBe(2);
     expect(SURV.DECOY_RANGE).toBe(11);
     expect(SURV.GATE_HOLD).toBe(2.5);
-    expect(MONSTER.DRY_SPEED).toBe(5.7);
-    expect(MONSTER.SHALLOW_SPEED).toBe(8.4);
+    expect(MONSTER.SHALLOW_SPEED).toBe(8.4); // v1.5：只保留水中速（干地速度已删除）
+    expect('DRY_SPEED' in MONSTER).toBe(false);
     expect(MONSTER.VISION_RANGE).toBe(2.5);
     expect(MONSTER.SONAR_RANGE).toBe(28);
     expect(MONSTER.DRAG_SOUND_RANGE).toBe(17);
@@ -947,6 +1005,11 @@ describe('数值边界核对（改版 v1.4：真实水体 / 三档移速 / 跳 1
     expect(MONSTER.POUNCE_HIT_RADIUS).toBe(4.0);
     expect(MONSTER.POUNCE_MISS_RECOVER).toBe(1.2);
     expect(MONSTER.POUNCE_CD).toBe(5);
+    expect(MONSTER.PULL_DIST).toBe(1.6);
+    expect(MONSTER.MELEE_RANGE).toBe(2.6);
+    expect(MONSTER.MELEE_CD).toBe(2.0);
+    expect(MONSTER.MELEE_MAX_Y).toBe(0.6);
+    expect(MONSTER.PULL_GRACE).toBe(1.2);
     expect(MONSTER.NEAR_RIPPLE_CHASE).toBe(15);
     expect(OBJECTS.SLAB_SIZE).toBe(2.828);
     expect(OBJECTS.SLAB_PERIODS).toEqual([5, 4, 3]);
@@ -972,8 +1035,7 @@ describe('数值边界核对（改版 v1.4：真实水体 / 三档移速 / 跳 1
     near(0 - WATER_LEVEL, 0.2, 1e-9);
     // 池底到平台顶 1.10 ≤ 跳高 1.2（余量 0.10）
     near(SURV.JUMP_H - (0 - POOL_FLOOR), 0.1, 1e-9);
-    // 克制：干地奔跑 7.5 > 怪干地 5.7；水中怪 8.4 ≫ 人水中步行 1.75
-    near(MONSTER.DRY_SPEED / SURV.RUN_SPEED, 0.76, 0.01);
+    // v1.5：怪物只在水里 8.4 ≫ 人水中步行 1.75；干地奔跑 7.5 可甩开（怪物不能上岸）
     near(MONSTER.SHALLOW_SPEED / (SURV.WALK_SPEED * SURV.WATER_MULT), 4.8, 0.05);
     expect(MONSTER.SONAR_REVEAL_RANGE).toBe(SURV.RIPPLE_SPLASH + 1);
     expect(MONSTER.VISION_RANGE).toBe(2.5);

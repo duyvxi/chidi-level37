@@ -31,7 +31,7 @@ console.log('state', await page.evaluate(() => ({ state: window.__game.state, x:
 await page.screenshot({ path: `${OUT}/${only}_02_spawn.png` });
 
 const spots = [
-  ['03_a2_wet', 26.4, 14.0, -Math.PI / 2, -0.05],
+  ['03_a2_wet', 55.6, 8.0, -Math.PI / 2, -0.05], // v1.5 干岸湿滑带北段
   ['04_a3_shallow', 71.2, 15.2, -Math.PI / 2, -0.14],
   ['05_a4', 134.4, 15.6, -Math.PI / 2, -0.12],
   ['06_b1_deep', 243.2, 17.2, -Math.PI / 2, -0.1],
@@ -43,6 +43,11 @@ const spots = [
   ['12_c2', 568.4, 16.0, -Math.PI / 2, -0.06],
   ['13_c3_gate', 661.2, 16.4, -Math.PI / 2, -0.02],
   ['14_look_down', 88.0, 24.0, -Math.PI / 2, -0.55],
+  // v1.5：11 条宽水道（连接全 12 池）
+  ['14a_ch_start', 18.5, 14.0, -Math.PI / 2, -0.1], // A1 东缘看向 CH_start（往 A2）
+  ['14b_ch_a2_a3', 58.0, 15.0, -Math.PI / 2, -0.1], // CH_A2_A3 中段看 A3
+  ['14c_ch_b2_b4', 376.0, 29.5, -Math.PI / 2, -0.05], // CH_B2_B4（绕 B3 塔基南侧）
+  ['14d_ch_b5_c1', 510.0, 17.0, -Math.PI / 2, -0.08], // CH_B5_C1
 ];
 for (const [name, x, z, yaw, pitch] of spots) {
   await page.evaluate((x, z, yaw, pitch) => window.__game.teleport(x, z, yaw, pitch), x, z, yaw, pitch);

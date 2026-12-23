@@ -28,18 +28,71 @@ POOL_NAME = {
     "B1": "深水泳道", "B2": "移动石板池", "B4": "跳台高台池", "B5": "浮垫链池",
     "C1": "泵房走廊", "C2": "泵心大厅", "C3": "闸门房",
 }
-WET = [(23.6, 29.0, 6.0, 22.0), (55.0, 61.0, 6.0, 22.0), (180.4, 185.2, 2.0, 30.0), (220.4, 226.4, 4.0, 28.0),
-       (389.2, 395.2, 16.0, 29.0), (517.2, 520.8, 8.0, 24.0), (552.4, 556.8, 8.0, 24.0), (627.6, 631.6, 9.0, 28.0)]
+# v1.5：湿滑带只保留干岸部分（被宽水道切开的段落拆成南北两块，共 15 段）
+WET = [(23.6, 29.0, 6.0, 9.0), (23.6, 29.0, 19.0, 22.0),
+       (55.0, 61.0, 6.0, 10.0), (55.0, 61.0, 20.0, 22.0),
+       (180.4, 185.2, 2.0, 11.0), (180.4, 185.2, 21.0, 30.0),
+       (220.4, 226.4, 4.0, 13.0), (220.4, 226.4, 23.0, 28.0),
+       (389.2, 395.2, 16.0, 24.5),
+       (517.2, 520.8, 8.0, 12.0), (517.2, 520.8, 22.0, 24.0),
+       (552.4, 556.8, 8.0, 12.0), (552.4, 556.8, 22.0, 24.0),
+       (627.6, 631.6, 9.0, 12.0), (627.6, 631.6, 22.0, 28.0)]
 SPAWN = (3.0, 14.0)
-CP1 = (21.2, 14.0)
-CP2 = (237.0, 18.0)
+CP1 = (19.0, 14.0)      # v1.5：原 21.2 已在 CH_start 水道内 → 移到 A1 东缘干地
+CP2 = (238.6, 23.4)     # v1.5：CH_A5_B1 切过 B1e 岸台 → 移到南侧残余干地
 POSTS = [(241.6, 29.2), (330.0, 22.8), (597.2, 27.2)]
+MONSTER_SPAWN = (33.0, 14.0)   # v1.5：怪物在起点旁 A2 西端水域出生（0:10 入场）
+
+# v1.5：11 条宽 10m 水道（与 src/sim/world.ts CHANNELS 同步）
+V15_CHANNELS = [
+    ("CH_start", 20.0, 30.0, 9.0, 19.0),
+    ("CH_A2_A3", 50.0, 69.4, 10.0, 20.0),
+    ("CH_A3_A4", 121.8, 133.0, 11.0, 21.0),
+    ("CH_A4_A5", 176.2, 192.6, 11.0, 21.0),
+    ("CH_A5_B1", 215.0, 240.6, 13.0, 23.0),
+    ("CH_B1_B2", 295.8, 307.8, 14.0, 24.0),
+    ("CH_B2_B4", 352.2, 404.2, 24.5, 34.5),
+    ("CH_B4_B5", 443.4, 455.8, 14.0, 24.0),
+    ("CH_B5_C1", 502.2, 521.8, 12.0, 22.0),
+    ("CH_C1_C2", 550.2, 566.6, 12.0, 22.0),
+    ("CH_C2_C3", 625.8, 641.8, 12.0, 22.0),
+]
+# v1.5：岸台被水道切成南北两条干岸（与 src/sim/world.ts DECKS 同步）
+V15_DECKS = [
+    ("A1", 0, 4, 20, 28),
+    ("A2e-N", 20, 6, 29, 9), ("A2e-S", 20, 19, 29, 22),
+    ("A2x-N", 51, 6, 64, 10), ("A2x-S", 51, 20, 64, 22),
+    ("A3e-N", 64, 2, 68.4, 10), ("A3e-S", 64, 20, 68.4, 30),
+    ("A3x-N", 122.8, 2, 128, 11), ("A3x-S", 122.8, 21, 128, 30),
+    ("A4e-N", 128, 2, 132, 11), ("A4e-S", 128, 21, 132, 30),
+    ("A4x-N", 177.2, 2, 188, 11), ("A4x-S", 177.2, 21, 188, 30),
+    ("A5e-N", 188, 4, 191.6, 11), ("A5e-S", 188, 21, 191.6, 28),
+    ("A5x-N", 216, 4, 228, 13), ("A5x-S", 216, 23, 228, 28),
+    ("B1e-N", 234, 10, 239.6, 13), ("B1e-S", 237.0, 23, 239.6, 26),
+    ("B1x-N", 296.8, 10, 302, 14), ("B1x-S", 296.8, 24, 302, 26),
+    ("B2e-S", 302, 24, 306.8, 30),
+    ("B2x-N", 353.2, 12, 358, 24.5),
+    ("B3c", 358, 12, 369.5, 23.6),
+    ("B3x-N", 384.6, 16, 398, 24.5), ("B4e-N", 398, 11, 403.2, 24.5),
+    ("B4x-N", 444.4, 11, 450, 14), ("B4x-S", 444.4, 24, 450, 27),
+    ("B5e-N", 450, 11, 454.8, 14), ("B5e-S", 450, 24, 454.8, 25),
+    ("B5x-N", 503.2, 9, 510, 12), ("B5x-S", 503.2, 22, 510, 27),
+    ("C1e-N", 516, 8, 520.8, 12), ("C1e-S", 516, 22, 520.8, 24),
+    ("C1x-N", 551.2, 8, 560, 12), ("C1x-S", 551.2, 22, 560, 24),
+    ("C2e-N", 560, 10, 565.6, 12), ("C2e-S", 560, 22, 565.6, 26),
+    ("C2x-N", 626.8, 9, 636, 12), ("C2x-S", 626.8, 22, 636, 28),
+    ("C3e-N", 636, 8, 640.8, 12), ("C3e-S", 636, 22, 640.8, 24),
+    ("C3x", 658.8, 4, 680, 28),
+]
+# v1.5：怪物只能在水网里移动 —— 起点旁 (33,14) → 沿 11 条宽水道穿过全部 12 池
 ROUTE_SEGS = [
-    [(241.6, 29.2), (290.0, 26.8)],   # B1 深水泳道
-    [(312.0, 29.0), (351.0, 25.5)],   # B2 深水
-    [(406.0, 29.0), (441.0, 27.0)],   # B4 深水
-    [(458.0, 28.0), (500.0, 25.5)],   # B5 深水
-    [(570.0, 27.0), (622.0, 25.0)],   # C2 深水
+    [(33.0, 14.0), (40.0, 15.0), (51.0, 15.0), (58.0, 15.0), (69.4, 15.0), (96.0, 16.0),
+     (122.0, 16.0), (127.4, 16.0), (132.0, 16.0), (155.0, 16.0), (176.5, 16.0), (184.4, 16.0), (191.8, 16.0),
+     (204.0, 16.0), (215.0, 18.0), (228.0, 18.0), (239.8, 18.0), (268.0, 18.0), (296.0, 19.0),
+     (301.8, 19.0), (306.8, 19.0), (330.0, 20.0), (352.0, 23.0), (355.0, 29.5), (378.0, 29.5), (404.0, 29.5),
+     (424.0, 28.0), (443.6, 26.0), (449.6, 19.0), (455.0, 19.0), (480.0, 18.0), (502.6, 17.0), (512.0, 17.0),
+     (521.4, 17.0), (536.0, 16.0), (550.6, 17.0), (558.4, 17.0), (565.8, 17.0), (590.0, 18.0),
+     (626.2, 17.0), (633.8, 17.0), (641.2, 17.0), (650.0, 16.0)],
 ]
 GATE_CONSOLE = (666.4, 16.0)
 GATE_X = 674.0
@@ -211,7 +264,7 @@ def slice_svg(uid, x0, x1):
         add(T(xx, -2.6, f"{int(xx)}m", "xs", DIM))
         xx += 20
     # 岸台
-    for did, dx0, dz0, dx1, dz1 in G.DECKS:
+    for did, dx0, dz0, dx1, dz1 in V15_DECKS:
         if dx1 < lo or dx0 > hi:
             continue
         add(R(dx0, dz0, dx1, dz1, fill=f"url(#grid{uid})", stroke="#8fa198", stroke_width=0.2))
@@ -231,6 +284,36 @@ def slice_svg(uid, x0, x1):
             continue  # 池体仅边缘露在切片内时，不画池名标签（避免截断残条）
         lx = max(px0, lo + 0.6)
         late.append((lx, pz0 - 2.3, f"{mod} {POOL_NAME[mod]}", f"水域 0.9m · 平台×{G.TARGET[mod]}"))
+    # v1.5：11 条宽 10m 水道（填色盖住池壁描边 → 视觉上与池体连成一张水网；仅补画南北池壁线）
+    def _wall_segs(xa, xb, z, skips):
+        segs = [(xa, xb)]
+        for (scx, scz, sr) in skips:
+            if abs(z - scz) >= sr:
+                continue
+            dx = math.sqrt(sr * sr - (z - scz) ** 2)
+            ga, gb = scx - dx, scx + dx
+            nxt = []
+            for (sa, sb) in segs:
+                if gb <= sa or ga >= sb:
+                    nxt.append((sa, sb))
+                    continue
+                if ga > sa:
+                    nxt.append((sa, min(ga, sb)))
+                if gb < sb:
+                    nxt.append((max(gb, sa), sb))
+            segs = nxt
+        return segs
+    skips = [(G.POND[1], G.POND[2], G.POND[3]), (G.TOWER_BASE[1], G.TOWER_BASE[2], G.TOWER_BASE[3])]
+    for cid, cx0, cx1, cz0, cz1 in V15_CHANNELS:
+        if cx1 < lo or cx0 > hi:
+            continue
+        add(R(cx0, cz0, cx1, cz1, fill=f"url(#shal{uid})", stroke="none"))
+        for wz in (cz0, cz1):
+            for (sa, sb) in _wall_segs(cx0, cx1, wz, skips):
+                if sb - sa > 0.2:
+                    add(f'<path d="M {fmt(sa)} {fmt(wz)} H {fmt(sb)}" stroke="#2f8095" stroke-width="0.26" fill="none"/>')
+        short = cid.replace("CH_", "")
+        add(T((cx0 + cx1) / 2, (cz0 + cz1) / 2 + 0.45, f"水道 {short}", "xs", SHAL_INK))
     # 湿滑
     for (wx0, wx1, wz0, wz1) in WET:
         if wx1 < lo or wx0 > hi:
@@ -291,15 +374,17 @@ def slice_svg(uid, x0, x1):
                 continue
             add(f'<path d="M {fmt(ax)} {fmt(az)} L {fmt(bx)} {fmt(bz)}" stroke="#ffd6d6" stroke-width="0.9" stroke-dasharray="1.1 0.9" opacity="0.5" fill="none"/>')
             add(f'<path d="M {fmt(ax)} {fmt(az)} L {fmt(bx)} {fmt(bz)}" stroke="#e03e3e" stroke-width="0.36" stroke-dasharray="1.1 0.9" opacity="0.85" fill="none"/>')
-    # 怪物入场 / 驻点
+    # 怪物入场 / 驻点（v1.5：入口改到起点旁 A2 西端水域 (33,14)；只在水网内活动）
+    add(C(*MONSTER_SPAWN, 0.85, fill="#ff5555", stroke="#5a1010", stroke_width=0.2))
+    add(T(MONSTER_SPAWN[0] + 1.4, MONSTER_SPAWN[1] + 2.5, "怪入场 (33,14)", "xs wl", "#ffd0d0", "start"))
     for k, (px, pz) in enumerate(POSTS):
         add(C(px, pz, 0.85, fill="#ff5555", stroke="#5a1010", stroke_width=0.2))
-        add(T(px, pz + 2.0, ["怪入场 P0", "驻点 P1", "驻点 P2"][k], "xs wl", "#ffd0d0"))
+        add(T(px, pz + 2.0, ["驻点 P1", "驻点 P2", "驻点 P3"][k], "xs wl", "#ffd0d0"))
     # 出生 / CP / 钥匙
     add(C(*SPAWN, 0.7, fill="#f4fbf8", stroke="#22332e", stroke_width=0.16))
     add(T(SPAWN[0] + 1.2, SPAWN[1] - 1.2, "出生", "xs", INK, "start"))
-    add(d_cp(uid, CP1[0], CP1[1], "CP1", CP1[1] - 3.4, INK))
-    add(d_cp(uid, CP2[0], CP2[1], "CP2", CP2[1] - 3.4, INK))
+    add(d_cp(uid, CP1[0], CP1[1], "CP1", CP1[1] - 3.9, INK))
+    add(d_cp(uid, CP2[0], CP2[1], "CP2", CP2[1] + 2.2, INK))
     for kid, (kx, kz, kind) in G.KEYS.items():
         if lo - 3 <= kx <= hi + 3:
             add(d_key(uid, kid, kx, kz))
@@ -510,15 +595,16 @@ def main():
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>《池底》三段跑酷地图 · 俯视图 v3（四倍扩图 680m · 改版 v1.4 统一水域）</title>
+<title>《池底》三段跑酷地图 · 俯视图 v3（四倍扩图 680m · 改版 v1.5 宽水道水网）</title>
 <style>{CSS}</style>
 </head>
 <body>
 <div class="wrap">
-  <div class="eyebrow">LEVEL 37 · TOP-DOWN DESIGN · v3 改版 · 四倍扩图 · 680m · 改版 v1.4 统一水域 / 平台面积 ×1.5 · 2026-12-22</div>
-  <h1>《池底》三段跑酷地图 · 俯视图 v3（四倍扩图 · 统一水域 · 平台面积再 ×1.5）</h1>
+  <div class="eyebrow">LEVEL 37 · TOP-DOWN DESIGN · v3 改版 · 四倍扩图 · 680m · 改版 v1.5 统一水域 / 11 条宽 10m 水道 / 怪物只在水网 · 2026-12-23</div>
+  <h1>《池底》三段跑酷地图 · 俯视图 v3（四倍扩图 · 统一水域 · 11 条宽水道水网）</h1>
   <p class="sub">在 v1.3 四倍扩图（680m）基础上，<b>改版 v1.4</b>：① 取消深水，13 片水统一为 <b>0.90m 深的水域</b>（水面 −0.20、池底 −1.10，平台高出水面 20cm；逃生者不能走水面，落水沉底、跳高 1.2m 才能跳回平台）；② 落点平台数量仍为 330、<b>单台面积再 ×1.5</b>（相对 v4 合计 ×3）。
-  平台仍是荷叶式铺满水面、不设固定路线，池面覆盖率约 {share_v5:.0f}%。米白=陆地与落点平台，浅蓝=水域 0.9m，斜纹=湿滑带，沙色斜纹=3m 高台；红色虚线=怪物水路，青色线=水滑梯。</p>
+  <b>改版 v1.5</b>：③ 新增 <b>11 条宽 10m 水道</b>把 12 池连成一张连续水网（A1 更衣室保持干地，CH_start 自 A1 东缘 x=20 开口；CH_B2_B4 从 B3 塔基南侧 z 24.5–34.5 绕行，不切塔基/高台/坡道；原 AB、BC 窄连廊并入水道），跨水道的岸台拆成南北两条干岸、湿滑带只留干岸部分；④ 怪物<b>只能在水网内活动</b>（水中速 8.4 m/s，无法上岸），出生在起点旁 A2 西端水域 (33,14)，0:10 入场、0:30 前不攻击；扑抓只拉近身位（1.6m）不造成伤害，普攻（2.6m）才抓取，3m 高台上方免疫。
+  平台仍是荷叶式铺满水面、不设固定路线，池面覆盖率约 {share_v5:.0f}%。米白=陆地与落点平台，浅蓝=水域 0.9m 与水网，斜纹=湿滑带，沙色斜纹=3m 高台；红色虚线=怪物水网路线，青色线=水滑梯。</p>
 
   <div class="kpis">
     <div class="kpi"><b>680 m</b><span>主线总长 · 三段（A234 / B282 / C164）</span></div>
@@ -526,7 +612,7 @@ def main():
     <div class="kpi"><b><em>{sum(areas)/len(areas):.2f} m²</em></b><span>单台平均面积（v1.4 ×1.5；普通 ≤9 m²）</span></div>
     <div class="kpi"><b><em>{edge_avg_all:.2f} m</em></b><span>相邻平台平均净间隙（v4 {edge_avg_v4:.2f}m）</span></div>
     <div class="kpi"><b><em>45</em> 个</b><span>机关（石板12/方砖16/浮垫9/弹跳6/滑梯2）</span></div>
-    <div class="kpi"><b><em>92.2%</em></b><span>跑酷里程占比 · 13 片水域 · 湿滑 8 段</span></div>
+    <div class="kpi"><b><em>92.2%</em></b><span>跑酷里程占比 · 13 片水域 + 11 条宽水道 · 湿滑 15 段</span></div>
   </div>
 
   <div class="flowbar">
@@ -534,7 +620,7 @@ def main():
     <div class="flowchip"><b>段二</b> 深水池与滑梯塔 <i>234–516m · 机关 18 · 落点平台 {b_ord}+2 高台</i></div>
     <div class="flowchip"><b>段三</b> 泵房与出口闸 <i>516–680m · 机关 6 · 落点平台 {c_ord}+1 高台</i></div>
     <div class="flowchip"><b>钥匙</b> ①A1 ②A3 ③B3 ④B5 ⑤C1 <i>段一①②抽1 · 段二③④抽1 · 段三固定⑤</i></div>
-    <div class="flowchip"><b>v1.4 数值</b> 静步 2.2 / 步行 3.5 / 疾跑 7.5 · 水中 ×0.5 · 跳 6.0m（高 1.2m）· 怪 5.7/8.4（目击 2.5m / 声呐 15m）</div>
+    <div class="flowchip"><b>v1.5 数值</b> 静步 2.2 / 步行 3.5 / 疾跑 7.5 · 水中 ×0.5 · 跳 6.0m（高 1.2m）· 怪只在水网 8.4（目击 2.5m / 声呐 15m / 扑抓拉近 1.6m / 普攻 2.6m·CD 2.0s）</div>
   </div>
 
   <div class="legend">
@@ -542,7 +628,7 @@ def main():
     <div class="legend-grid">
       <div class="lg"><span class="sw dry"></span>陆地 / 岸台（米白砖）</div>
       <div class="lg"><span class="sw plat"></span>落点平台（v1.4 面积 ×1.5，荷叶式铺满，无编号）</div>
-      <div class="lg"><span class="sw shallow"></span>统一水域 0.90m（踩池底，移速 ×0.5，不可疾跑可跳，水纹 11m）</div>
+      <div class="lg"><span class="sw shallow"></span>统一水域 0.90m + 11 条宽 10m 水道（怪物只在水网内活动）</div>
       <div class="lg"><span class="sw wet"></span>湿滑带（滑行 2.4m）</div>
       <div class="lg"><span class="sw high"></span>3m 高台（含坡道）</div>
       <div class="lg"><span class="sw slab"></span>移动蓝色石板 ×12</div>
@@ -552,7 +638,7 @@ def main():
       <div class="lg"><span class="sw slide"></span>水滑梯 ×2（SL1 / SL2）</div>
       <div class="lg"><span class="sw key"></span>钥匙候选 ①–⑤</div>
       <div class="lg"><span class="sw cp"></span>检查点 CP1 / CP2</div>
-      <div class="lg"><span class="sw culvert"></span>怪物入场口 / 巡逻驻点 / 水路</div>
+      <div class="lg"><span class="sw culvert"></span>怪物入场 (33,14) / 驻点 P1–P3 / 水网路线（无法上岸）</div>
       <div class="lg"><span class="sw gate"></span>控制台 + 排水闸 / 出口</div>
     </div>
   </div>
@@ -567,8 +653,8 @@ def main():
     <b>说明</b>：单位为米（1 单位 = 1m），坐标整体 ×2，可直接用于搭白盒。<b>不画玩家路线</b>——平台以 6.70×6.10m 错位网格 + 随机抖动铺满每个水池，
     再按「逐池数量与 v4 一致、相邻净间隙 ≥1.10m、与机关/岸台净间隙 ≥0.44m、池内任意点到最近踏面 ≤5.30m、含机关踏面的踏板图连通且 2-连通」自动补位与校验；
     v1.4 只放大平台尺寸（再 ×√1.5，面积 ×1.5）并重跑同一生成器与校验；机关数量 / 尺寸 / 滑梯时长不变。
-    口径见 <code>后室泳池跑酷_GDD_v1.0.md</code>（v1.3 摘要）与 README（改版 v1.4）；临时数据源 <code>scripts/map/map_v5.generated.json</code>。
-    红色虚线为怪物水路（高台与闸门线不可通过）。
+    口径见 <code>后室泳池跑酷_GDD_v1.0.md</code>（v1.3 摘要 + v1.5 宽水道修订）与 README（改版 v1.5）；临时数据源 <code>scripts/map/map_v5.generated.json</code>。
+    红色虚线为怪物水网路线（v1.5 起怪物只在水域内移动，无法上岸；高台与闸门线不可通过）。
   </div>
 </div>
 </body>

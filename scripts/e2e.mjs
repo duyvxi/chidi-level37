@@ -68,6 +68,25 @@ const browser = await puppeteer.launch({
   await page.click('#startBtn');
   await page.waitForFunction(() => window.__game.state === 'playing', { timeout: 8000 });
   ok('desktop: 点击进入泳池 → playing', true);
+  // v1.5：真实水声素材（public/audio/*.mp3）可访问
+  const audioProbe = await page.evaluate(async () => {
+    const names = ['water-step-1.mp3', 'splash-big.mp3', 'wade-loop.mp3', 'drag-loop.mp3'];
+    const out = [];
+    for (const n of names) {
+      try {
+        const r = await fetch(`audio/${n}`);
+        out.push({ n, ok: r.ok, len: (await r.arrayBuffer()).byteLength });
+      } catch {
+        out.push({ n, ok: false, len: 0 });
+      }
+    }
+    return out;
+  });
+  ok(
+    'desktop: v1.5 真实水声素材 4/4 可访问',
+    audioProbe.every((a) => a.ok && a.len > 2000),
+    audioProbe.map((a) => `${a.n}:${a.len}`).join(' '),
+  );
 
   // 默认步行 3.5 m/s（WASD，无修饰；按模拟时间 1.0s 测）
   const x0 = await page.evaluate(() => window.__game.sim.player.x);
@@ -151,17 +170,38 @@ const browser = await puppeteer.launch({
   ok('desktop: 再来一局重置', await page.evaluate(() => window.__game.sim.status === 'playing' && window.__game.sim.player.decoys === 2));
 
   // 被抓 → 回检查点（钥匙保留、诱饵补满、计时不重置）
+  // v1.5：扑抓命中只把玩家拉进水里（pull），宽限后普攻命中（melee）才抓取
   const tlBefore = await page.evaluate(() => window.__game.sim.timeLeft);
   await page.evaluate(() => {
     const g = window.__game;
+    window.__evLog = [];
+    if (!g.sim.__wrapped) {
+      const orig = g.sim.update.bind(g.sim);
+      g.sim.update = (dt, input) => {
+        orig(dt, input);
+        for (const ev of g.sim.events) window.__evLog.push(ev.type);
+      };
+      g.sim.__wrapped = true;
+    }
     g.teleport(251.6, 29.2, -Math.PI / 2, 0);
     g.sim.debugPickAllKeys();
     g.sim.elapsed = 30.25;
     g.sim.debugSetMonster(241.6, 29.2, 'chase');
   });
-  await page.waitForFunction(() => window.__game.sim.player.caughtCount >= 1, { timeout: 10000 });
-  const caughtState = await page.evaluate(() => ({ mode: window.__game.sim.player.mode, keys: window.__game.sim.player.keyCount }));
-  ok('desktop: 被扑抓进入抓取演出', caughtState.mode === 'caught' && caughtState.keys === 3, JSON.stringify(caughtState));
+  await page.waitForFunction(() => window.__game.sim.player.caughtCount >= 1, { timeout: 12000 });
+  const caughtState = await page.evaluate(() => ({
+    mode: window.__game.sim.player.mode,
+    keys: window.__game.sim.player.keyCount,
+    log: window.__evLog.slice(),
+  }));
+  const iPull = caughtState.log.indexOf('pull');
+  const iMelee = caughtState.log.lastIndexOf('melee');
+  ok(
+    'desktop: v1.5 扑抓只拉近(pull) → 普攻(melee)才抓取',
+    iPull >= 0 && iMelee > iPull && caughtState.keys === 3,
+    `pull@${iPull} melee@${iMelee}`,
+  );
+  ok('desktop: 被普攻抓取进入抓取演出', caughtState.mode === 'caught' && caughtState.keys === 3, JSON.stringify({ mode: caughtState.mode, keys: caughtState.keys }));
   await page.waitForFunction(
     () => window.__game.sim.player.mode === 'normal' && window.__game.sim.player.caughtCount >= 1 && window.__game.sim.player.spawnSeq >= 1,
     { timeout: 9000 },

@@ -1,6 +1,7 @@
 /**
- * 3D 视图（Three.js）v1.4：Level 37 池核场景 — 米白砖瓦 + 真实池体（统一 0.9m 水深，池底 −1.10）
- * + 蓝色透明水面（−0.20）+ 5m 漆黑视野（黑雾 0.34 / 手电 6m）+ 荷叶平台（680m、330 平台 ×1.5 面积）
+ * 3D 视图（Three.js）v1.5：Level 37 池核场景 — 米白砖瓦 + 真实池体（统一 0.9m 水深，池底 −1.10）
+ * + 蓝色透明水面（−0.20）+ 7.5m 漆黑视野（黑雾 0.12 / 手电 10.5m·78）+ 荷叶平台（330 平台 ×1.5 面积）
+ * + v1.5：11 条宽 10m 水道把 12 池连成连续水网（池壁在接入处自动留口）
  * 只读 Simulation 状态与事件，不参与规则判定。
  */
 import * as THREE from 'three';
@@ -9,6 +10,9 @@ import { makeTextures, type TextureSet } from './textures';
 import { makeWaterMaterial } from './water';
 import {
   DECKS,
+  CHANNELS,
+  POOL_ZONES,
+  type ChannelDef,
   WET_RECTS,
   PLATFORMS,
   SLIDES,
@@ -33,9 +37,9 @@ import { VIEW, SURV, MONSTER } from '../sim/config';
 import type { Simulation } from '../sim/sim';
 import type { SimEvent } from '../sim/config';
 
-// v1.4：5m 视野之外漆黑 → 纯黑雾（5m 处雾化 ≈55%，7m≈80%，配合光源 7m 截止），环境光/吊灯只留 ~5-6m 内的小光池
+// v1.5：视野可见度 5→7.5m（×1.5）→ 纯黑雾密度 0.18→0.12（7.5m 处衰减与旧 5m 相同：e^(-0.81)≈44% 透过）
 const FOG_COLOR = new THREE.Color('#000000');
-const FOG_DENSITY = 0.18;
+const FOG_DENSITY = 0.12;
 const WALL_H = 5.0;
 const LAMP_Y = 4.86;
 // v1.4 高度基准与 sim 对齐（干面 0 / 水面 −0.20 / 池底 −1.10）：镜头直接取 EYE_HEIGHT(1.6)+p.y
@@ -43,7 +47,7 @@ const DRY_Y = 0.0;
 const WATER_Y = -0.2;
 const POOL_Y = -1.1; // 水深 0.90m（踩池底时眼在水面上 0.70m，水线约在腹部）
 const MONSTER_WATER_Y = WATER_Y - 1.94; // 怪物在水中：只露头/背在水面
-const MONSTER_VIS = VIEW.VISIBLE_RANGE; // 5m 内才渲染
+const MONSTER_VIS = VIEW.VISIBLE_RANGE; // 7.5m 内才渲染
 const TOWER_C = { x: TOWER_BASE.cx as number, z: TOWER_BASE.cz as number };
 const TOWER_WALL_R = 5.02 * Math.SQRT2; // v1.3：7.099（塔基 r7.071 + 墙皮）
 
@@ -315,24 +319,136 @@ export class GameView {
     return mesh;
   }
 
-  /** 池壁（矩形池，朝内） */
+  /** 区间扣除：从 [a,b] 中挖掉 holes */
+  private subtractIntervals(a: number, b: number, holes: [number, number][]): [number, number][] {
+    let segs: [number, number][] = [[a, b]];
+    for (const [h0, h1] of holes) {
+      const next: [number, number][] = [];
+      for (const [s0, s1] of segs) {
+        if (h1 <= s0 + 1e-6 || h0 >= s1 - 1e-6) {
+          next.push([s0, s1]);
+          continue;
+        }
+        if (h0 > s0 + 1e-6) next.push([s0, h0]);
+        if (h1 < s1 - 1e-6) next.push([h1, s1]);
+      }
+      segs = next;
+    }
+    return segs;
+  }
+
+  /** 池壁上被宽水道切出的开口区间（axis='x' 表示沿 x 的墙 z=fixed；'z' 表示沿 z 的墙 x=fixed） */
+  private channelHoles(axis: 'x' | 'z', fixed: number, a: number, b: number): [number, number][] {
+    const holes: [number, number][] = [];
+    for (const c of CHANNELS) {
+      if (axis === 'x') {
+        if (fixed < c.z0 - 1e-6 || fixed > c.z1 + 1e-6) continue;
+        const h0 = Math.max(a, c.x0);
+        const h1 = Math.min(b, c.x1);
+        if (h1 > h0 + 1e-6) holes.push([h0, h1]);
+      } else {
+        if (fixed < c.x0 - 1e-6 || fixed > c.x1 + 1e-6) continue;
+        const h0 = Math.max(a, c.z0);
+        const h1 = Math.min(b, c.z1);
+        if (h1 > h0 + 1e-6) holes.push([h0, h1]);
+      }
+    }
+    return holes;
+  }
+
+  /** 水道池壁上落在泳池 / B3 浅潭内部的部分（不再立墙，避免墙片戳进水池） */
+  private poolCutHoles(axis: 'x' | 'z', fixed: number, a: number, b: number): [number, number][] {
+    const holes: [number, number][] = [];
+    for (const p of POOL_ZONES) {
+      if (p.shape === 'circle') continue;
+      if (axis === 'x') {
+        if (fixed < p.z0 - 1e-6 || fixed > p.z1 + 1e-6) continue;
+        const h0 = Math.max(a, p.x0);
+        const h1 = Math.min(b, p.x1);
+        if (h1 > h0 + 1e-6) holes.push([h0, h1]);
+      } else {
+        if (fixed < p.x0 - 1e-6 || fixed > p.x1 + 1e-6) continue;
+        const h0 = Math.max(a, p.z0);
+        const h1 = Math.min(b, p.z1);
+        if (h1 > h0 + 1e-6) holes.push([h0, h1]);
+      }
+    }
+    // B3 浅潭（圆）
+    const px = POND.x;
+    const pz = POND.z;
+    const pr = POND.r;
+    if (axis === 'x') {
+      const dz = fixed - pz;
+      if (Math.abs(dz) < pr - 1e-6) {
+        const dx = Math.sqrt(pr * pr - dz * dz);
+        const h0 = Math.max(a, px - dx);
+        const h1 = Math.min(b, px + dx);
+        if (h1 > h0 + 1e-6) holes.push([h0, h1]);
+      }
+    } else {
+      const dx = fixed - px;
+      if (Math.abs(dx) < pr - 1e-6) {
+        const dz = Math.sqrt(pr * pr - dx * dx);
+        const h0 = Math.max(a, pz - dz);
+        const h1 = Math.min(b, pz + dz);
+        if (h1 > h0 + 1e-6) holes.push([h0, h1]);
+      }
+    }
+    return holes;
+  }
+
+  /** 池壁（矩形池，朝内）；v1.5：在宽水道接入处自动留口 */
   private addPoolWalls(x0: number, z0: number, x1: number, z1: number, botY: number, topY: number, mat: THREE.Material): void {
     const h = topY - botY;
     const midY = (topY + botY) / 2;
-    const w = x1 - x0;
-    const d = z1 - z0;
-    const mk = (geoW: number, px: number, pz: number, ry: number) => {
-      const g = new THREE.PlaneGeometry(geoW, h);
-      uvScale(g, geoW / 1.0, h / 1.0);
-      g.rotateY(ry);
-      g.translate(px, midY, pz);
-      const m = new THREE.Mesh(g, mat);
-      this.scene.add(m);
+    const mk = (a: number, b: number, alongX: boolean, fixed: number, ry: number) => {
+      const holes = this.channelHoles(alongX ? 'x' : 'z', fixed, a, b);
+      for (const [s0, s1] of this.subtractIntervals(a, b, holes)) {
+        const len = s1 - s0;
+        if (len <= 0.02) continue;
+        const g = new THREE.PlaneGeometry(len, h);
+        uvScale(g, len / 1.0, h / 1.0);
+        g.rotateY(ry);
+        if (alongX) g.translate((s0 + s1) / 2, midY, fixed);
+        else g.translate(fixed, midY, (s0 + s1) / 2);
+        this.scene.add(new THREE.Mesh(g, mat));
+      }
     };
-    mk(w, (x0 + x1) / 2, z0 + 0.01, 0); // 北（朝 +z）
-    mk(w, (x0 + x1) / 2, z1 - 0.01, Math.PI); // 南（朝 -z）
-    mk(d, x0 + 0.01, (z0 + z1) / 2, Math.PI / 2); // 西（朝 +x）
-    mk(d, x1 - 0.01, (z0 + z1) / 2, -Math.PI / 2); // 东（朝 -x）
+    mk(x0, x1, true, z0 + 0.01, 0); // 北（朝 +z）
+    mk(x0, x1, true, z1 - 0.01, Math.PI); // 南（朝 -z）
+    mk(z0, z1, false, x0 + 0.01, Math.PI / 2); // 西（朝 +x）
+    mk(z0, z1, false, x1 - 0.01, -Math.PI / 2); // 东（朝 -x）
+  }
+
+  /** v1.5：宽水道水体（池底 −1.10 / 焦散 / 水面 −0.20 + 南北池壁；接入泳池处不立墙） */
+  private addChannelRect(c: ChannelDef): void {
+    const bot = POOL_Y;
+    const w = c.x1 - c.x0;
+    const d = c.z1 - c.z0;
+    const cx = (c.x0 + c.x1) / 2;
+    const cz = (c.z0 + c.z1) / 2;
+    this.addFlat('rect', w, d, cx, cz, bot, this.mats.poolShallow, w / 1.0, d / 1.0);
+    this.addFlat('rect', w, d, cx, cz, bot + 0.03, this.causticsMat, w / 3.2, d / 3.2);
+    this.addFlat('rect', w, d, cx, cz, WATER_Y, this.waterShallow);
+    const h = DRY_Y - bot;
+    const midY = (DRY_Y + bot) / 2;
+    const mk = (a: number, b: number, alongX: boolean, fixed: number, ry: number) => {
+      const holes = this.poolCutHoles(alongX ? 'x' : 'z', fixed, a, b);
+      for (const [s0, s1] of this.subtractIntervals(a, b, holes)) {
+        const len = s1 - s0;
+        if (len <= 0.02) continue;
+        const g = new THREE.PlaneGeometry(len, h);
+        uvScale(g, len / 1.0, h / 1.0);
+        g.rotateY(ry);
+        if (alongX) g.translate((s0 + s1) / 2, midY, fixed);
+        else g.translate(fixed, midY, (s0 + s1) / 2);
+        this.scene.add(new THREE.Mesh(g, this.mats.poolWall));
+      }
+    };
+    mk(c.x0, c.x1, true, c.z0 + 0.01, 0); // 北壁（朝 +z）
+    mk(c.x0, c.x1, true, c.z1 - 0.01, Math.PI); // 南壁（朝 -z）
+    if (c.endWalls === 'west' || c.endWalls === 'both') mk(c.z0, c.z1, false, c.x0 + 0.01, Math.PI / 2); // 西端封口
+    if (c.endWalls === 'both') mk(c.z0, c.z1, false, c.x1 - 0.01, -Math.PI / 2);
   }
 
   /** v1.4：统一池体（池底 POOL_Y=-1.10，水面 WATER_Y=-0.20，池深 0.90m） */
@@ -399,8 +515,10 @@ export class GameView {
       const cz = POND.z;
       const r = POND.r;
       this.addFlat('circle', r, r, cx, cz, POOL_Y, m.poolShallow, (2 * r) / 1.0, (2 * r) / 1.0);
+      // v1.5：CH_B2_B4 宽水道从浅潭南侧（+z 方向，z≥24.5）接入 → 圆柱池壁留出开口
+      const gapHalf = Math.acos(Math.max(-1, Math.min(1, (24.5 - cz) / r)));
       const wall = new THREE.Mesh(
-        new THREE.CylinderGeometry(r, r, DRY_Y - POOL_Y, 64, 1, true),
+        new THREE.CylinderGeometry(r, r, DRY_Y - POOL_Y, 64, 1, true, gapHalf, Math.PI * 2 - gapHalf * 2),
         m.poolWall,
       );
       uvScale(wall.geometry, (2 * Math.PI * r) / 1.0, (DRY_Y - POOL_Y) / 1.0);
@@ -421,6 +539,8 @@ export class GameView {
     this.addPoolRect(611.2, 18.0, 626.8, 27.0);
     // C3
     this.addPoolRect(640.8, 4.0, 658.8, 28.0);
+    // v1.5：11 条宽 10m 水道（同一池底 −1.10 / 水面 −0.20；接入泳池处池壁自动留口）
+    for (const c of CHANNELS) this.addChannelRect(c);
 
     // 4) 自动化墙体 + 天花
     this.buildWalls();
@@ -864,16 +984,16 @@ export class GameView {
     dl.position.set(0.3, 1, 0.2);
     this.scene.add(dl);
 
-    // 手电筒：v1.4 5m 视野 —— 照射距离 7m（截止外无光 → 漆黑）/ 半角 28°（全锥 56°）/ 强度 52
-    this.flashlight = new THREE.SpotLight(0xf2f6ff, 52, 7.0, (28 * Math.PI) / 180, 0.7, 1.0);
+    // 手电筒（v1.5：光照半径 ×1.5）—— 照射距离 7→10.5m / 半角仍 28°（光斑半径随距离 ×1.5）/ 强度 52→78
+    this.flashlight = new THREE.SpotLight(0xf2f6ff, 78, 10.5, (28 * Math.PI) / 180, 0.7, 1.0);
     this.flashlight.penumbra = 0.7;
     this.flashlight.decay = 1.0;
-    this.flashlight.distance = 7.0;
-    this.flashlight.intensity = 52;
+    this.flashlight.distance = 10.5;
+    this.flashlight.intensity = 78;
     this.scene.add(this.flashlight);
     this.scene.add(this.flashlight.target);
-    // 近身补光（脚下 1-4m 的温柔光池，避免低头全黑）
-    this.flashSpill = new THREE.PointLight(0xeef3ff, 3.2, 5.0, 1.5);
+    // 近身补光（v1.5：5→7.5m，强度 3.2→4.8）
+    this.flashSpill = new THREE.PointLight(0xeef3ff, 4.8, 7.5, 1.5);
     this.scene.add(this.flashSpill);
   }
 
@@ -1269,8 +1389,14 @@ export class GameView {
         const idx = BOUNCE_PADS.findIndex((b) => Math.abs(b.x - (ev.x as number)) < 0.05);
         if (idx >= 0) this.bounceViews[idx].pulse = 1;
       }
+    } else if (ev.type === 'pull') {
+      // v1.5：被扑抓拽入水（只拉近身位，不受伤）→ 轻微镜头前冲
+      this.fovKick = Math.max(this.fovKick, -3);
+    } else if (ev.type === 'melee') {
+      // v1.5：普攻命中（唯一伤害来源）→ 比扑抓更强的镜头冲击
+      this.fovKick = -8;
     } else if (ev.type === 'caught') {
-      this.fovKick = -6;
+      this.fovKick = Math.min(this.fovKick, -6);
     } else if (ev.type === 'pounceDash') {
       this.fovKick = 3;
     } else if (ev.type === 'gateOpen') {

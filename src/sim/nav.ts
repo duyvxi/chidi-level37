@@ -1,6 +1,7 @@
 /**
  * 怪物导航：0.5m 栅格 + A* + 拉直。
- * 与玩家共用世界区域判定，额外排除：B4 3m 高台/高坡段、闸门线以东（怪物不能穿闸门）。
+ * v1.5：怪物只能在水网格（泳池 + 11 条宽水道）内移动，干地岸台 / 高台 / 塔基 / 平台均不可通行；
+ * 另排除闸门线以东（怪物不能穿闸门）。
  */
 import { rawLookupBase, hasLineOfSight } from './world';
 
@@ -16,12 +17,12 @@ export const NAV = {
 const COLS = Math.ceil((NAV.MAX_X - NAV.MIN_X) / NAV.CELL);
 const ROWS = Math.ceil((NAV.MAX_Z - NAV.MIN_Z) / NAV.CELL);
 
-/** 怪物可在该点行走/停留（水与干地皆可；忽略动态机关；不能上高台/跨闸门） */
+/** 怪物可在该点行走/停留（v1.5：仅水域 shallow；干地/高台/塔基/平台不可走；不能跨闸门） */
 export function monsterPassable(x: number, z: number): boolean {
   if (x >= NAV.GATE_BLOCK_X) return false;
   const s = rawLookupBase(x, z);
   if (!s) return false;
-  return s.height <= 0.2;
+  return s.kind === 'shallow';
 }
 
 function cellToWorld(ix: number, iz: number): { x: number; z: number } {

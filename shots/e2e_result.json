@@ -15,6 +15,11 @@
     "extra": ""
   },
   {
+    "name": "desktop: v1.5 真实水声素材 4/4 可访问",
+    "pass": true,
+    "extra": "water-step-1.mp3:6853 splash-big.mp3:24198 wade-loop.mp3:29317 drag-loop.mp3:31051"
+  },
+  {
     "name": "desktop: W 默认步行 3.5",
     "pass": true,
     "extra": "dx=3.45/sim1s"
@@ -22,12 +27,12 @@
   {
     "name": "desktop: C 静步 2.2（更慢）",
     "pass": true,
-    "extra": "dx=2.20/sim1s"
+    "extra": "dx=2.21/sim1s"
   },
   {
     "name": "desktop: Shift 疾跑 7.5 更快且耗体力",
     "pass": true,
-    "extra": "dx=5.97/sim0.8s st=90.2"
+    "extra": "dx=6.22/sim0.8s st=89.8"
   },
   {
     "name": "desktop: Space 跳跃（跳高 1.2m）",
@@ -75,7 +80,12 @@
     "extra": ""
   },
   {
-    "name": "desktop: 被扑抓进入抓取演出",
+    "name": "desktop: v1.5 扑抓只拉近(pull) → 普攻(melee)才抓取",
+    "pass": true,
+    "extra": "pull@4 melee@7"
+  },
+  {
+    "name": "desktop: 被普攻抓取进入抓取演出",
     "pass": true,
     "extra": "{\"mode\":\"caught\",\"keys\":3}"
   },
@@ -87,7 +97,7 @@
   {
     "name": "desktop: 被抓后钥匙保留 / 诱饵补满 / 体力回满 / 计时继续",
     "pass": true,
-    "extra": "{\"x\":3,\"z\":14,\"keys\":3,\"decoys\":2,\"st\":100,\"timeLeft\":597.716600000002,\"cp\":0,\"tlBefore\":600}"
+    "extra": "{\"x\":3,\"z\":14,\"keys\":3,\"decoys\":2,\"st\":100,\"timeLeft\":596.4749000000023,\"cp\":0,\"tlBefore\":600}"
   },
   {
     "name": "desktop: 到点 timeout → 判负结算",
@@ -117,17 +127,17 @@
   {
     "name": "mobile: 摇杆盘内轻推 = 静步 2.2（不耗体力）",
     "pass": true,
-    "extra": "dx=2.20/sim1s"
+    "extra": "dx=2.34/sim1s"
   },
   {
     "name": "mobile: 摇杆盘沿 = 步行 3.5（不耗体力）",
     "pass": true,
-    "extra": "dx=3.68/sim1s"
+    "extra": "dx=3.51/sim1s"
   },
   {
     "name": "mobile: 摇杆拖出 1.4× = 疾跑 7.5（耗体力）",
     "pass": true,
-    "extra": "dx=5.38/sim0.7s st=88.4"
+    "extra": "dx=5.56/sim0.7s st=87.7"
   },
   {
     "name": "mobile: 右半屏滑动转向",

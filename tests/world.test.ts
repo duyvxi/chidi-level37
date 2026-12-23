@@ -107,14 +107,14 @@ describe('world zones / 可行性边界（v1.4 统一水域 · 680m）', () => {
     expect(rawLookup(10, 14)!.kind).toBe('dry'); // A1 更衣室
     // 8 段湿滑地砖
     const wets: [number, number][] = [
-      [26.4, 14],
-      [55.2, 14],
-      [182, 16],
-      [222, 16],
-      [392, 22],
-      [518.4, 14],
-      [554.6, 14],
-      [628, 20],
+      [26.4, 7.5],
+      [58, 8],
+      [182, 5],
+      [223, 8],
+      [392, 20],
+      [519, 10],
+      [554.6, 10],
+      [629, 25],
     ];
     for (const [x, z] of wets) {
       expect(rawLookup(x, z)!.wet, `wet ${x},${z}`).toBe(true);
@@ -152,8 +152,9 @@ describe('world zones / 可行性边界（v1.4 统一水域 · 680m）', () => {
     expect(isInside(382, 22.8)).toBe(true); // 浅潭
     expect(rawLookup(379, 21)!.zone.id).toBe('B3_pond');
     expect(rawLookup(382, 22.8)!.zone.id).toBe('B3_pond');
-    expect(rawLookup(385, 22.8)!.zone.id).toBe('B3x');
-    expect(rawLookup(390, 26)!.zone.id).toBe('B3x');
+    expect(rawLookup(385, 22.8)!.zone.id).toBe('B3x-N');
+    expect(rawLookup(390, 26)!.zone.id).toBe('CH_B2_B4'); // v1.5：宽水道绕塔基南侧
+    expect(rawLookup(390, 26)!.kind).toBe('shallow');
   });
 
   it('LOS：穿墙/穿高台被挡，开阔水面可见', () => {
@@ -237,7 +238,7 @@ describe('荷叶平台（330 落点 + 3 高台，v1.4 面积 ×1.5（相对 v1.3
       const [x0, z0, x1, z1] = r;
       const modPlats = PLATFORMS.filter((p) => p.module === m && !p.high);
       // 岸台 / 连接平台也算落脚面（与方案校验口径一致：平台 + 入口/出口岸台 + C2 缓流池）
-      const decks = DECKS.filter((d) => d.id === m + 'e' || d.id === m + 'x');
+      const decks = DECKS.filter((d) => d.id.startsWith(m));
       if (m === 'C2') decks.push({ id: 'C2_basin', x0: 611.2, z0: 18.0, x1: 626.8, z1: 27.0 });
       let worst = 0;
       for (let z = z0 + 0.3; z <= z1 - 0.29; z += 0.75) {
@@ -290,7 +291,12 @@ describe('monster nav grid / A*', () => {
     expect(monsterPassable(423.4, 15.4)).toBe(false); // B4 高台
     expect(monsterPassable(588.8, 15.8)).toBe(false); // C2 泵架
     expect(monsterPassable(676, 16)).toBe(false); // 闸门后
-    expect(monsterPassable(670, 16)).toBe(true);
+    expect(monsterPassable(670, 16)).toBe(false); // 闸门前岸台也是干地（v1.5 怪物不能上岸）
+    expect(monsterPassable(10, 14)).toBe(false); // A1 更衣室干地
+    expect(monsterPassable(368, 17)).toBe(false); // B3 塔基干地
+    expect(monsterPassable(25, 14)).toBe(true); // CH_start 宽水道
+    expect(monsterPassable(62, 15)).toBe(true); // CH_A2_A3 宽水道
+    expect(monsterPassable(390, 28)).toBe(true); // CH_B2_B4 绕塔基南侧
     expect(monsterPassable(80, 20)).toBe(true); // 荷叶平台下方的水可走
   });
 
@@ -299,9 +305,9 @@ describe('monster nav grid / A*', () => {
       { x: 330.0, z: 22.8 },
       { x: 597.2, z: 27.2 },
       { x: 280.0, z: 24.0 }, // B1 深水
-      { x: 670.0, z: 16.0 }, // 闸门前
-      { x: 237.0, z: 21.6 }, // CP2 旁
-      { x: 372.0, z: 17.0 }, // B3 塔基（吸附到塔外）
+      { x: 650.0, z: 16.0 }, // C3 水域（闸门厅前）
+      { x: 238.0, z: 18.0 }, // CP2 旁（CH_A5_B1 水道）
+      { x: 382.0, z: 22.8 }, // B3 浅潭（塔基干地怪物不能上）
       { x: 390.0, z: 26.0 }, // B3x 岸台外沿水
       { x: 480.0, z: 24.0 }, // B5
       { x: 534.0, z: 18.0 }, // C1
@@ -314,6 +320,37 @@ describe('monster nav grid / A*', () => {
       const snap = snapPassable(t.x, t.z);
       expect(snap, `snap ${t.x},${t.z}`).not.toBeNull();
       expect(Math.hypot(last.x - snap!.x, last.z - snap!.z)).toBeLessThan(0.8);
+    }
+    // 干地 / 闸门厅岸台不在水网内：怪物无法到达
+    expect(findPath(MONSTER_SPAWN.x, MONSTER_SPAWN.z, 670.0, 16.0)).toEqual([]);
+    expect(findPath(MONSTER_SPAWN.x, MONSTER_SPAWN.z, 10.0, 14.0)).toEqual([]);
+  });
+
+  it('v1.5：11 条宽水道把全 12 池连成一张连续水网；怪物只能走水（A2→…→C3）', () => {
+    const centers = [
+      [40, 14], // A2
+      [96, 16], // A3
+      [155, 16], // A4
+      [204, 16], // A5
+      [270, 18], // B1
+      [330, 20], // B2
+      [382, 22.8], // B3 浅潭
+      [424, 20], // B4
+      [480, 18], // B5
+      [536, 16], // C1
+      [596, 18], // C2
+      [650, 16], // C3
+    ];
+    for (let i = 1; i < centers.length; i++) {
+      const [ax, az] = centers[i - 1];
+      const [bx, bz] = centers[i];
+      const path = findPath(ax, az, bx, bz);
+      expect(path.length, `pool ${i} -> ${i + 1}`).toBeGreaterThan(0);
+      for (const pt of path) expect(monsterPassable(pt.x, pt.z)).toBe(true);
+    }
+    for (const p of PATROL_POSTS) {
+      expect(monsterPassable(p.x, p.z)).toBe(true);
+      expect(findPath(MONSTER_SPAWN.x, MONSTER_SPAWN.z, p.x, p.z).length).toBeGreaterThan(0);
     }
   });
 

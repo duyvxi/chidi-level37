@@ -90,8 +90,8 @@ export const SURV = {
 } as const;
 
 export const MONSTER = {
-  DRY_SPEED: 5.7,
-  SHALLOW_SPEED: 8.4, // 统一水体：怪物在水中 8.4（原深水 9.9 档删除）
+  // v1.5：怪物只在水网格内活动（无法上岸）→ 只保留水中速度 8.4（干地 5.7 档删除）
+  SHALLOW_SPEED: 8.4,
   VISION_RANGE: 2.5, // v1.4：怪物只有 2.5m 内能看见逃生者（无视黑暗外；环境照常）
   SONAR_RANGE: 28, // 听声上限
   DRAG_SOUND_RANGE: 17,
@@ -107,6 +107,12 @@ export const MONSTER = {
   POUNCE_HIT_RADIUS: 4.0,
   POUNCE_MISS_RECOVER: 1.2,
   POUNCE_CD: 5,
+  // v1.5：扑抓只拉近身位（不造成伤害）；只有普攻（melee）造成伤害（抓取回检查点）
+  PULL_DIST: 1.6, // 扑抓命中后把逃生者拉到距怪物 1.6m 处
+  MELEE_RANGE: 2.6, // 普攻近战距离（水边够到岸上/平台上的逃生者）
+  MELEE_CD: 2.0, // 普攻冷却
+  MELEE_MAX_Y: 0.6, // 普攻可及的最大脚部高度（3m 高台绝对安全）
+  PULL_GRACE: 1.2, // 被扑抓拉近后的普攻宽限（给逃生者挣脱窗口）
   NEAR_RIPPLE_CHASE: 15, // v1.4：被动水波定位精确追击阈值 11→15m（与声呐半径对齐）
   LOSE_TARGET_TIME: 3,
   PATROL_DWELL: 2.0,
@@ -140,8 +146,8 @@ export const OBJECTS = {
 export const VIEW = {
   EYE_HEIGHT: 1.6,
   CAMERA_NEAR: 0.05,
-  CAMERA_FAR: 16, // v1.4：5m 视野漆黑（雾密度 0.34），相机远裁 16m
-  VISIBLE_RANGE: 5, // v1.4：逃生者视野可见度 5m（之外漆黑；怪物只在 5m 内渲染）
+  CAMERA_FAR: 24, // v1.5：视野可见度 ×1.5（7.5m）→ 相机远裁 16→24m
+  VISIBLE_RANGE: 7.5, // v1.5：逃生者视野可见度 5→7.5m（之外漆黑；怪物只在 7.5m 内渲染）
   BASE_FOV: 74,
   WALL_HEIGHT: 5.0,
   MAX_TOUCH_LOOK_SENS: 1.0,
@@ -190,6 +196,8 @@ export type SimEventType =
   | 'windup'
   | 'pounceDash'
   | 'pounceMiss'
+  | 'pull'
+  | 'melee'
   | 'sonar'
   | 'caught'
   | 'respawn'

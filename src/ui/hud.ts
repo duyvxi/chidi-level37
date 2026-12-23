@@ -78,6 +78,7 @@ export class Hud {
         ev.type === 'toast' ||
         ev.type === 'pickup' ||
         ev.type === 'checkpoint' ||
+        ev.type === 'pull' ||
         ev.type === 'caught' ||
         ev.type === 'respawn' ||
         ev.type === 'gateOpen' ||

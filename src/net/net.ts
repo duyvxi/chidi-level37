@@ -39,6 +39,25 @@ function makeCid(): string {
   return buf[0].toString(36) + buf[1].toString(36);
 }
 
+/**
+ * 公共 ICE 配置（v1.6.1 修复跨网络进不去房间）：
+ * PeerJS 默认只带 Google STUN（stun.l.google.com），大陆网络下常拿不到 srflx 候选；
+ * 跨 Wi-Fi / 蜂窝网时双方拿不到公网候选 → ICE 失败，表现为「一直进不去房间」。
+ * 这里加入国内可达的 STUN（小米 / B 站 / QQ），Google / Cloudflare 作海外兜底，并挂公共 TURN 尽力中继。
+ */
+export const ICE_CONFIG: RTCConfiguration = {
+  iceServers: [
+    { urls: ['stun:stun.miwifi.com:3478', 'stun:stun.chat.bilibili.com:3478', 'stun:stun.qq.com:3478'] },
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+    {
+      urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443?transport=tcp', 'turn:relay.metered.ca:443'],
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
+  ],
+  iceCandidatePoolSize: 2,
+};
+
 export interface LobbyPlayer {
   pid: number;
   name: string;
@@ -123,7 +142,7 @@ export class NetHost {
 
   private newPeer(id: string): Promise<Peer> {
     return new Promise((resolve, reject) => {
-      const peer = new Peer(id, { debug: 0 });
+      const peer = new Peer(id, { debug: 0, config: ICE_CONFIG });
       let settled = false;
       const to = window.setTimeout(() => {
         if (settled) return;
@@ -194,8 +213,20 @@ export class NetHost {
             }, 3000);
           }
         });
-        peer.on('error', () => {
-          /* 连接级错误由各 DataConnection 处理 */
+        peer.on('error', (err: { type?: string }) => {
+          if (this.destroyed) return;
+          const type = err?.type || '';
+          if (
+            type === 'network' ||
+            type === 'socket-error' ||
+            type === 'socket-closed' ||
+            type === 'server-error' ||
+            type === 'ssl-unavailable'
+          ) {
+            this.h.onStatus('联机信令不稳定，正在重连……（请保持本页在前台、勿锁屏）', true);
+          } else if (type === 'unavailable-id') {
+            this.h.onStatus('房间码冲突，请点击「离开房间」后重新创建', true);
+          }
         });
         this.broadcastLobby();
         return code;
@@ -441,7 +472,7 @@ export class NetHost {
   }
 }
 
-/** 客户端 */
+/** 客户端（v1.6.1：信令/握手/ICE 超时重试 + hello 重发 + 明确失败原因） */
 export class NetClient {
   peer: Peer | null = null;
   conn: DataConnection | null = null;
@@ -452,60 +483,21 @@ export class NetClient {
 
   private name = '';
   private welcomed = false;
-  private lostAt = 0;
+  private fatal = false;
+  private hadLost = false;
+  private retryStart = 0;
   private retryTimer: number | null = null;
   private retryCount = 0;
+  private unavailCount = 0;
+  private connecting = false;
+  private helloTimer: number | null = null;
+  private attemptTimer: number | null = null;
+  private peerTimer: number | null = null;
 
   constructor(private h: ClientHandlers) {}
 
-  private spawnPeer(): void {
-    if (this.peer && !this.peer.destroyed) return;
-    const peer = new Peer(undefined as unknown as string, { debug: 0 });
-    this.peer = peer;
-    peer.on('open', () => this.connectOnce());
-    peer.on('disconnected', () => {
-      if (this.destroyed) return;
-      try {
-        peer.reconnect();
-      } catch {
-        /* noop */
-      }
-    });
-    peer.on('error', (err: { type?: string; message?: string }) => {
-      if (this.destroyed) return;
-      const type = err.type || '';
-      if (type === 'peer-unavailable') {
-        this.failConnect('房间不存在或房主不在线，请核对房间码');
-      } else if (type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed') {
-        if (!this.welcomed) this.h.onStatus('公共信令连接失败，正在重试……', true);
-      }
-    });
-  }
-
-  private connecting = false;
-  private connectOnce(): void {
-    if (this.destroyed || !this.peer || this.connecting) return;
-    this.connecting = true;
-    let conn: DataConnection;
-    try {
-      conn = this.peer.connect(PEER_PREFIX + this.code, { reliable: true });
-    } catch {
-      this.connecting = false;
-      this.scheduleRetry();
-      return;
-    }
-    this.conn = conn;
-    conn.on('open', () => {
-      this.connecting = false;
-      try {
-        conn.send({ k: 'hello', name: this.name, cid: this.cid } as NetMessage);
-      } catch {
-        /* noop */
-      }
-    });
-    conn.on('data', (raw) => this.onData(raw));
-    conn.on('close', () => this.onConnLost(conn));
-    conn.on('error', () => this.onConnLost(conn));
+  private status(text: string, isError = false): void {
+    this.h.onStatus(text, isError);
   }
 
   join(rawCode: string, name: string): void {
@@ -515,54 +507,274 @@ export class NetClient {
       this.h.onStatus('房间码应为 6 位字母数字', true);
       return;
     }
-    this.h.onStatus('正在连接公共信令……');
+    if (typeof RTCPeerConnection === 'undefined') {
+      this.fatal = true;
+      this.h.onStatus('当前浏览器不支持 WebRTC 联机，请改用 Chrome / Edge / Safari 新版本打开', true);
+      return;
+    }
+    this.status('正在连接联机信令服务器……');
     this.spawnPeer();
   }
 
-  private failConnect(msg: string): void {
-    if (this.welcomed) return;
-    this.clearRetry();
-    this.h.onStatus(msg, true);
+  private clearHello(): void {
+    if (this.helloTimer) {
+      window.clearInterval(this.helloTimer);
+      this.helloTimer = null;
+    }
   }
 
-  private clearRetry(): void {
+  private clearAttemptTimer(): void {
+    if (this.attemptTimer) {
+      window.clearTimeout(this.attemptTimer);
+      this.attemptTimer = null;
+    }
+  }
+
+  private clearPeerTimer(): void {
+    if (this.peerTimer) {
+      window.clearTimeout(this.peerTimer);
+      this.peerTimer = null;
+    }
+  }
+
+  private clearRetryTimer(): void {
     if (this.retryTimer) {
       window.clearInterval(this.retryTimer);
       this.retryTimer = null;
     }
   }
 
-  private scheduleRetry(): void {
-    if (this.destroyed || this.retryTimer) return;
+  private dropPeer(): void {
+    this.clearPeerTimer();
+    const old = this.peer;
+    this.peer = null;
+    try {
+      old?.destroy();
+    } catch {
+      /* noop */
+    }
+  }
+
+  /** 关闭当前连接尝试（保留信令 Peer，等下一轮重试） */
+  private closeAttempt(): void {
+    this.clearAttemptTimer();
+    this.clearHello();
+    this.connecting = false;
+    const c = this.conn;
+    this.conn = null;
+    if (c) {
+      try {
+        c.close();
+      } catch {
+        /* noop */
+      }
+    }
+  }
+
+  private armAttemptTimer(ms: number, conn: DataConnection, msg: string): void {
+    this.clearAttemptTimer();
+    this.attemptTimer = window.setTimeout(() => {
+      this.attemptTimer = null;
+      if (this.destroyed || this.fatal || this.welcomed || this.conn !== conn) return;
+      this.status(msg, true);
+      this.closeAttempt();
+      this.beginRetry();
+    }, ms);
+  }
+
+  private startHello(conn: DataConnection): void {
+    this.clearHello();
+    const sendHello = () => {
+      if (this.destroyed || this.fatal || this.conn !== conn || !conn.open) return;
+      try {
+        conn.send({ k: 'hello', name: this.name, cid: this.cid } as NetMessage);
+      } catch {
+        /* noop */
+      }
+    };
+    sendHello();
+    // 重发 hello：避免主机 connection/data 事件竞争导致首包丢失，表现为「一直卡在等待大厅同步」
+    this.helloTimer = window.setInterval(() => {
+      if (this.welcomed && this.conn === conn) {
+        this.clearHello();
+        return;
+      }
+      sendHello();
+    }, 1200);
+  }
+
+  private spawnPeer(): void {
+    if (this.destroyed || this.fatal) return;
+    if (this.peer && !this.peer.destroyed) {
+      if (this.peer.open && !this.peer.disconnected) this.connectOnce();
+      return;
+    }
+    let peer: Peer;
+    try {
+      peer = new Peer(undefined as unknown as string, { debug: 0, config: ICE_CONFIG });
+    } catch {
+      this.fail('无法初始化 WebRTC，请改用 Chrome / Edge / Safari 新版本打开');
+      return;
+    }
+    this.peer = peer;
+    this.clearPeerTimer();
+    this.peerTimer = window.setTimeout(() => {
+      this.peerTimer = null;
+      if (this.destroyed || this.fatal || this.peer !== peer || peer.open) return;
+      this.status('联机信令服务器连接超时，正在重试……（请检查网络或关闭代理）', true);
+      this.dropPeer();
+      this.beginRetry();
+    }, 10000);
+    peer.on('open', () => {
+      if (this.destroyed || this.fatal || this.peer !== peer) return;
+      this.clearPeerTimer();
+      this.unavailCount = 0;
+      this.status('联机信令已连接，正在联系房主……');
+      if (this.welcomed) {
+        // 重连场景：重新握手拿回原角色
+        this.closeAttempt();
+      }
+      this.connectOnce();
+    });
+    peer.on('disconnected', () => {
+      if (this.destroyed || this.fatal || this.peer !== peer) return;
+      this.status('联机信令连接中断，正在重连……（请保持本页在前台）', true);
+      this.dropPeer();
+      this.beginRetry();
+    });
+    peer.on('error', (err: { type?: string; message?: string }) => {
+      if (this.destroyed || this.fatal || this.peer !== peer) return;
+      const type = err?.type || '';
+      if (type === 'peer-unavailable') {
+        if (this.welcomed) return;
+        this.closeAttempt();
+        this.unavailCount += 1;
+        if (this.unavailCount >= 3) {
+          this.fail('找不到该房间：请核对 6 位房间码（字母/数字），并确认房主仍停留在房间页面（房主切后台/锁屏/刷新会暂时离线）');
+          return;
+        }
+        this.status(`未找到该房间，正在重试（${this.unavailCount}/3）……`, true);
+        this.beginRetry();
+        return;
+      }
+      if (type === 'browser-incompatible') {
+        this.fail('当前浏览器不支持 WebRTC 联机，请改用 Chrome / Edge / Safari 新版本打开');
+        return;
+      }
+      if (
+        type === 'network' ||
+        type === 'socket-error' ||
+        type === 'socket-closed' ||
+        type === 'server-error' ||
+        type === 'ssl-unavailable'
+      ) {
+        this.status('联机信令服务器连接失败，正在重试……（请检查网络或关闭代理/VPN）', true);
+        this.dropPeer();
+        this.beginRetry();
+      }
+    });
+  }
+
+  private beginRetry(): void {
+    if (this.destroyed || this.fatal || this.retryTimer) return;
+    if (!this.retryStart) this.retryStart = performance.now();
     this.retryTimer = window.setInterval(() => {
-      if (this.destroyed) return;
-      if (performance.now() - this.lostAt > OFFLINE_AI_DELAY_MS) {
-        this.clearRetry();
-        if (!this.welcomed) this.failConnect('无法连接房间（房间码错误或房主不在线）');
-        else this.h.onHostGone();
+      if (this.destroyed || this.fatal) return;
+      if (performance.now() - this.retryStart > OFFLINE_AI_DELAY_MS) {
+        this.clearRetryTimer();
+        if (!this.welcomed) {
+          this.fail('无法连接到房间。请确认：① 房间码正确且房主仍在房间页面；② 双方尽量连同一 Wi-Fi 或手机热点；③ 关闭代理/VPN 后重试（跨运营商移动网络可能无法直连）');
+        } else {
+          this.h.onHostGone();
+        }
         return;
       }
       this.retryCount += 1;
-      this.h.onStatus(`连接中断，正在重连……（第 ${this.retryCount} 次）`, true);
+      this.closeAttempt();
+      const p = this.peer;
+      if (p && !p.destroyed && p.open && !p.disconnected) {
+        this.status(`正在重试连接房主……（第 ${this.retryCount} 次）`);
+        this.connectOnce();
+      } else if (p && !p.destroyed) {
+        // 信令仍在建立中（peerTimer 负责超时后丢弃重建）
+        this.status(`正在重连联机信令服务器……（第 ${this.retryCount} 次）`);
+      } else {
+        this.status(`正在重连联机信令服务器……（第 ${this.retryCount} 次）`);
+        this.spawnPeer();
+      }
+    }, 2500);
+  }
+
+  private connectOnce(): void {
+    if (this.destroyed || this.fatal || this.welcomed || this.connecting) return;
+    const peer = this.peer;
+    if (!peer || peer.destroyed || !peer.open || peer.disconnected) return;
+    this.connecting = true;
+    let conn: DataConnection;
+    try {
+      conn = peer.connect(PEER_PREFIX + this.code, { reliable: true });
+    } catch {
       this.connecting = false;
-      if (this.peer && this.peer.destroyed) this.peer = null;
-      this.spawnPeer();
-    }, 3000);
+      this.beginRetry();
+      return;
+    }
+    this.conn = conn;
+    this.status('正在打通 P2P 通道（跨网络通常 2–10 秒）……');
+    this.armAttemptTimer(12000, conn, 'P2P 直连超时，正在重试……（建议双方连同一 Wi-Fi 或开手机热点）');
+
+    let opened = false;
+    conn.on('open', () => {
+      if (this.destroyed || this.fatal || this.conn !== conn) return;
+      opened = true;
+      this.connecting = false;
+      this.unavailCount = 0;
+      this.status('已连上房主，正在握手……');
+      this.startHello(conn);
+      this.armAttemptTimer(8000, conn, '房主握手超时，正在重试……');
+    });
+    conn.on('data', (raw) => this.onData(raw));
+    conn.on('close', () => this.onConnLost(conn));
+    conn.on('error', () => this.onConnLost(conn));
+    try {
+      const pc = (conn as unknown as { peerConnection?: RTCPeerConnection }).peerConnection;
+      if (pc) {
+        pc.addEventListener('iceconnectionstatechange', () => {
+          if (this.destroyed || this.fatal || opened || this.welcomed || this.conn !== conn) return;
+          if (pc.iceConnectionState === 'failed') {
+            this.status('P2P 直连失败（双方网络 NAT 受限），正在重试……（建议同一 Wi-Fi 或手机热点）', true);
+            this.closeAttempt();
+            this.beginRetry();
+          }
+        });
+      }
+    } catch {
+      /* noop */
+    }
+  }
+
+  private fail(msg: string): void {
+    if (this.fatal) return;
+    this.fatal = true;
+    this.closeAttempt();
+    this.clearRetryTimer();
+    this.clearPeerTimer();
+    this.dropPeer();
+    this.status(msg, true);
   }
 
   private onConnLost(conn: DataConnection): void {
-    if (this.destroyed || conn !== this.conn) return;
+    if (this.destroyed || this.fatal || conn !== this.conn) return;
+    this.clearHello();
+    this.clearAttemptTimer();
     this.connecting = false;
-    if (!this.welcomed) {
-      // 可能还在建立中 / 房间不存在
-      if (!this.retryTimer && performance.now() - (this.lostAt || 0) > 0) {
-        this.lostAt = performance.now();
-        this.scheduleRetry();
-      }
-      return;
+    this.conn = null;
+    if (this.welcomed) {
+      this.hadLost = true;
+      this.status('与房主的连接中断，正在重连……');
+    } else {
+      this.status('与房主的连接中断，正在重试……', true);
     }
-    if (!this.lostAt) this.lostAt = performance.now();
-    this.scheduleRetry();
+    this.beginRetry();
   }
 
   private onData(raw: unknown): void {
@@ -572,11 +784,20 @@ export class NetClient {
       const wasWelcomed = this.welcomed;
       this.welcomed = true;
       this.myPid = msg.pid;
-      this.lostAt = 0;
+      this.connecting = false;
+      this.unavailCount = 0;
       this.retryCount = 0;
-      this.clearRetry();
-      if (wasWelcomed) this.h.onReconnected(msg.pid);
-      else this.h.onStatus('已连接，等待大厅同步……');
+      this.retryStart = 0;
+      this.clearRetryTimer();
+      this.clearAttemptTimer();
+      this.clearHello();
+      if (wasWelcomed) {
+        if (this.hadLost) this.h.onReconnected(msg.pid);
+        this.status('已重新连接房间');
+      } else {
+        this.status('已连接，等待大厅同步……');
+      }
+      this.hadLost = false;
     } else if (msg.k === 'lobby') {
       this.h.onLobby(msg.code, msg.players, msg.hostPid, msg.monsterPid);
     } else if (msg.k === 'start') {
@@ -584,12 +805,12 @@ export class NetClient {
     } else if (msg.k === 'snap') {
       this.h.onSnap(msg.snap, msg.events || []);
     } else if (msg.k === 'err') {
-      this.h.onStatus(msg.msg, true);
+      this.fail(msg.msg || '无法加入房间');
     }
   }
 
   sendInput(frame: InputFrame): void {
-    if (this.destroyed || !this.conn || !this.conn.open) return;
+    if (this.destroyed || this.fatal || !this.conn || !this.conn.open) return;
     try {
       this.conn.send({ k: 'input', frame } as NetMessage);
     } catch {
@@ -599,7 +820,10 @@ export class NetClient {
 
   destroy(): void {
     this.destroyed = true;
-    this.clearRetry();
+    this.clearRetryTimer();
+    this.clearAttemptTimer();
+    this.clearPeerTimer();
+    this.clearHello();
     try {
       this.conn?.close();
     } catch {

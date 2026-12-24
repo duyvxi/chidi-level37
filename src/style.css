@@ -1331,3 +1331,10 @@ body.force-mobile #btnLight.hidden {
   padding: 11px 22px;
   font-size: 14px;
 }
+
+/* v1.6.1：联机排障提示 */
+#lobbyOverlay .net-tip {
+  margin-top: 6px;
+  line-height: 1.55;
+  color: rgba(200, 230, 222, 0.68);
+}

@@ -374,7 +374,9 @@ async function hostRoom(): Promise<void> {
 }
 
 function joinRoom(): void {
-  if (netMode !== 'single') return;
+  if (netMode === 'host' || netCreating) return;
+  // 允许在上一次加入失败/中断后直接改码重试（不必先离开房间）
+  if (netMode !== 'single') leaveNet();
   const code = normalizeCode(joinCodeInput.value);
   if (code.length !== 6) {
     lobbyStatus.textContent = '请输入 6 位房间码';

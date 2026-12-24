@@ -98,6 +98,24 @@ npm run typecheck    # tsc --noEmit
 - 设置项：视角灵敏度 0.4–2.0（滑条，`input.sens`）、摇杆透明度 35%–100%、音效开/关（`sound.setMuted`）、恢复默认布局、「自定义按键布局」；全部持久化到 `localStorage`（布局 `chidi.layout.v1`，设置 `chidi.settings.v1`，昵称 `chidi.name`）。
 - 布局编辑：进入后显示半透明全屏编辑层（不改 3D 画面/不模糊）；舞台上有 **7 个控件代理框**：移动摇杆、视角滑动区、跳跃/扑抓、按住开门/普攻、诱饵/声呐、手电筒、暂停；**拖动**代理框修改位置（归一化 0.02–0.98 / 0.04–0.96），点选后「－ / ＋」每次缩放 10%（总范围 0.6×–1.8×），「重置此项」「完成」；改动实时应用到真实 DOM（`applyControlToDom`），端上摇杆半径随 `--joy-size` 自适应，视角区按新矩形接收滑动，按钮以 `translate(-50%,-50%) scale(s)` 缩放；配置在编辑时即写入 `localStorage`，刷新/下一局保持；「恢复默认布局」一键清空。布局只影响触屏控件（含 `?mobile=1` 强制触屏），不改变 PC 固定键位。
 
+### v1.6.1 联机修复：别人进不去房间 / 一直连不上房主
+
+**现象与根因（2026-12-24 排查修复）**
+1. **PeerJS 默认 ICE 没有可用中继**：PeerJS 1.5.5 默认只带 `stun:stun.l.google.com:19302` 与 `turn:eu-0.turn.peerjs.com / us-0.turn.peerjs.com`；后者当前 DNS 已失效（NXDOMAIN），前者在部分国内网络不可达 → 跨 Wi-Fi / 移动蜂窝网时双方拿不到 `srflx` 公网候选，谁也没法完成 P2P 打洞，客户端表现为一直连不上房主。
+2. **信令失败不会真正重试**：公共信令（`0.peerjs.com`）WebSocket 断/超时后只改提示文字不重建连接；P2P 连接卡在 ICE 阶段也没有超时；房主未响应 hello 时也没有重发或超时。
+3. **hello 可能丢失**：客户端在 DataChannel `open` 立刻只发一次 `hello`，若与房主侧 `connection/data` 监听竞争失败，会永远停在等大厅同步。
+4. **失败后不能直接重试**：`joinRoom()` 原先要求 `netMode === 'single'`，一次失败后 `netMode` 已是 `client`，再点「加入房间」无反应（需先点「离开房间」）。
+
+**修复（`src/net/net.ts` / `src/main.ts` / `index.html` / `src/style.css`）**
+- 显式 ICE：国内可达 STUN `stun.miwifi.com:3478`（实测 48ms）/`stun.chat.bilibili.com:3478`（实测 50ms）/`stun.qq.com:3478`，加 Google / Cloudflare STUN 海外兜底，并附带公共 TURN（openrelay/metered，尽力中继；本机网络实测不可达，仅作海外/可用网络后备）。房主与客户端都使用该 `ICE_CONFIG`。
+- 客户端连接状态机重写：信令 10s 超时重建；`peer-unavailable`（找不到房间）重试 3 次再给出明确原因；信令断开/错误立即重建 Peer；P2P 通道建立 12s 超时、连上后握手 8s 超时；hello 每 1.2s 重发直到收到 `welcome`；`iceConnectionState === 'failed'` 立即换路重试；30s 超时给出统一排障文案；新增分阶段状态提示（连接信令→联系房主→打通 P2P→与房主握手→已加入房间）。
+- 房主侧：信令错误显示重连提示；保持同 id 重连。
+- 加入失败后再次点击「加入房间」会自动清理上一次连接并直接重试（无需先离开房间）；房间满员/浏览器不支持 WebRTC 立即给出对应提示。
+- 大厅新增排障提示：同一 Wi-Fi / 手机热点最稳；用系统浏览器（微信内点右上角「在浏览器打开」）；房主页面保持前台勿锁屏；关闭代理/VPN；房主刷新或离开后房间码失效需重建。
+- 回归：`net_verify` **7/7**（建房→错误码重试后提示→不离开直接输入正确码加入→2 人大厅→开局→房主移动 2.75m 客户端同步至 x=5.40→0 错误）。
+
+**仍然存在的网络限制**：公共 TURN 不可用/被墙时，若双方都在严格对称 NAT（典型：跨运营商移动网络 + 移动网络），纯 P2P 仍可能打洞失败；此时请改成「同一 Wi-Fi」或「一方开手机热点让另一方连」即可直连（房主页面必须在前台）。要彻底摆脱该限制需自建 TURN（coturn）或服务端权威房，不在纯静态 Pages 范围。
+
 ### v1.5 四项优化（相对 v1.4）
 
 1. **视野与手电 ×1.5**：逃生者可见度 **5m → 7.5m**（雾密度 0.18 → **0.12**、相机 far 16 → **24m**、怪物渲染距离 5 → **7.5m**）；手电筒 SpotLight 强度 52 → **78**、距离 7 → **10.5m**、半角仍 28°；近身补光 PointLight 3.2/5m → **4.8/7.5m**；半球光 0.06、方向光 0.02、吊灯点光不变。
@@ -194,13 +212,14 @@ npm run typecheck    # tsc --noEmit
 |---|---|
 | `npx tsc --noEmit` | **0 错误** |
 | `npx vitest run` | **70 / 70 通过**（`tests/world.test.ts` 17 + `tests/sim.test.ts` 42 + **`tests/multi.test.ts` 11**） |
-| `npx vite build`（旧 dist 先移到 `.workbuddy/olddist*`、`--emptyOutDir false`，避免本机 safe-delete 拦截清目录） | **成功**，dist JS **801284 B / 782.5 KB**（gzip 219984 B / 214.8 KB；`index-B6L0v4lb.js`，含 peerjs 1.5.5）+ CSS **21703 B / 21.2 KB**（gzip 5572 B；`index-DZohuaqK.css`）+ `dist/audio/` 10 个 mp3 |
+| `npx vite build`（旧 dist 先移到 `.workbuddy/olddist*`、`--emptyOutDir false`，避免本机 safe-delete 拦截清目录） | **成功**，dist JS **806435 B / 787.5 KB**（gzip 221368 B / 216.2 KB；`index-CJU6Na65.js`，含 peerjs 1.5.5）+ CSS **21774 B / 21.3 KB**（gzip 5594 B；`index-DGnE6UAZ.css`）+ `dist/audio/` 10 个 mp3 |
 | 竖屏自动旋转（`node scripts/portrait_test.mjs`，无头 Edge 390×844 触屏 + `?mobile=1`） | **10 / 10 通过**：`html` 类 `rot90 h500 h520`、`--rot-w 844px / --rot-h 390px`、`#app` 矩阵 `matrix(0,1,-1,0,390,0)`、画布缓冲 1477×682、旧「请横屏」遮罩已移除；点开始 → playing；摇杆前推 `vx=3.50`；右半屏滑动 `Δyaw≈−0.25`；0 页面错误 |
 | `node scripts/e2e.mjs`（Edge headless + puppeteer-core，4173 生产构建） | **35 / 35 通过**（含「v1.5 真实水声素材 4/4 可访问」「扑抓→普攻抓取 事件序列 `pull@4 melee@7`」；摇杆阈值按 v1.6 默认 116px（R=58）更新为 20/60/95px，实测 2.20 / 3.56 / 5.62 m/s·0.7s） |
 | **v1.6 实机验证（Edge headless + 4173 生产构建，一次性脚本，37/37）** | ① 桌面设置/暂停/布局：齿轮→暂停并打开设置、返回暂停、拖动跳跃键 dx=−120px、缩放 100%→120%、写入 `chidi.layout.v1`、真实 `#btnJump` transform `scale(1.2)`、重载保持、恢复默认 `{"controls":{}}`；② 触屏 `?mobile=1`：设置/布局层 7 个代理、拖动+缩放布局截图；单人逃生者 HUD 基线；③ 怪物本地多人（`__game.startMulti`，localPid=1）：`#monsterHud` 可见/体力+手电隐藏、按钮「扑抓/普攻/声呐」、相机距怪物 **4.00m**、0:10 入场后可见并跟随、`W` 游动 4.60m、声呐按钮 → `sonarCd=30.0`、`Space` 扑抓前摇「蓄力」→命中 `pull` 拉入水（`y=−1.1`、`meleeCd=1.2`）、0:30 后普攻「就绪」+ 声呐箭头指向目标「声呐目标」；④ 次级怪（本地玩家被感染）：标签「次级怪」、剩余 1/已感染 1、扑抓/普攻按钮隐藏、保留「声呐」、对局继续；⑤ 联机逃生者 HUD 还原（跳/诱饵/0/3）；⑥ 大厅短码错误提示「请输入 6 位房间码」（红色错误态）、离开房间回标题；⑦ **真实两页 PeerJS 公共信令**：房主创建拿到 6 位码、访客加入大厅双向 2 人、≥2 人开始按钮可用、房主指定访客为怪物、双方进入对局（房主 pid0 逃生者 / 访客 pid1 怪物且怪物 HUD 生效）、房主按 `W` 移动 2.92m → 客户端镜像同步 2.57m、0 页面错误 |
 | **化身显隐/声呐轮廓抽样** | 怪物视角：逃生者 2m 内 `root.visible=true`（渐显动画中透明度 0.82，继续趋近 1）、5m 外 `visible=false`、声呐命中（`revealT>0`）12m 外显形 0.90 + glow；逃生者视角：附近次级怪化身（`kind='infected'`）可见；0 报错 |
 | `node scripts/pointer_test.mjs` | Pointer Lock 成功、鼠标移动改变 yaw、失锁自动进入 paused |
 | 生产包冒烟（`vite preview 4173`） | index / JS / CSS / audio 全部 200；0 console error / page error |
+| **v1.6.1 联机修复回归（Chromium headless + preview 4173，`net_verify` 7/7）** | 房主建房拿到 6 位码；访客输入错误码 → 3 次重试后提示「找不到该房间…」；不离开房间直接改正确码再次加入成功（大厅 2 人）；房主指定访客为怪物并开局（双方 playing）；房主按 W 移动 2.75m → 客户端镜像同步至 x=5.40；0 页面/控制台错误 |
 | 实机截图 | `shots/desktop_*.png`（1440×900 共 22 张，含 4 条水道机位 `14a_ch_start` / `14b_ch_a2_a3` / `14c_ch_b2_b4` / `14d_ch_b5_c1`）+ `shots/mobile_*.png`（844×390 触屏 28 张，含 `mobile_04_after_gate.png`、4 条水道机位与 v1.6 新增 `mobile_24_layout.png` / `mobile_25_settings.png` / `mobile_26_monster_tp.png` / `mobile_27_monster_sees_survivor.png` / `mobile_28_secondary_hud.png`）；`shots/` 共 51 个文件（50 图 + `e2e_result.json`） |
 | 俯视图 | `三段跑酷地图_俯视图_v3.html` 已按 v1.5 重生成（173 KB；11 条宽水道 `水道 CH_xxx`、干岸残块 DECKS、15 段湿滑、新 CP1/CP2、怪入场 (33,14)、P1–P3 驻点、红色路线沿水网绕行），已目检 A/B 段 |
 | 控制台错误 | 0 |
